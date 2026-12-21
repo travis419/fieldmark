@@ -17,14 +17,14 @@ function policyHtml(cfg) {
 
 <h2>2. The short version</h2>
 <ul>
-<li>We collect your email address, the username and picture you choose, the sightings you save (photos, animal names, dates, places and map locations), your private notes, your friends list and your messages.</li>
+<li>We collect your email address, the username and picture you choose, the sightings you save (photos, animal names, dates, places and map locations), your private notes, your friends list, your messages and your emoji reactions to messages.</li>
 <li>Your sightings, including where they were taken, can be seen by you and the friends you've accepted. Anyone with a Fieldmark account can see your username and profile picture so they can find you.</li>
 <li>Your notes on sightings are private to you.</li>
 <li>Messages can be read by you and the person you're messaging. Some messages are end-to-end encrypted, which means we can't read them at all.</li>
 <li>When you ask Fieldmark to identify an animal, the photo is sent to Anthropic, the company that makes the Claude AI model, to get an answer.</li>
 <li>We use a small number of service providers to run Fieldmark. Some of them are overseas.</li>
 <li>We don't sell your personal information and we don't show ads.</li>
-<li>You can delete sightings at any time, and you can delete your whole account from your profile.</li>
+<li>You can delete sightings at any time, burn a chat to delete it for both people, and delete your whole account from your profile.</li>
 </ul>
 
 <h2>3. What we collect</h2>
@@ -35,8 +35,9 @@ function policyHtml(cfg) {
 <li><b>Sightings.</b> Each photo you save, along with the animal's name and category, a short description and fun fact, the date and time the photo was taken, a place name you type or accept, and, if available, the map location (latitude and longitude).</li>
 <li><b>Notes.</b> Anything you write in the "My note" box on a sighting.</li>
 <li><b>Friends.</b> Friend requests you send and receive, and who you are friends with.</li>
+<li><b>Likes and comments.</b> The likes, super likes and comments you give on friends' sightings, and when.</li>
 <li><b>Messages.</b> The text, photos and stickers you send to friends, when they were sent and whether they've been read.</li>
-<li><b>End-to-end encrypted messages.</b> For these, we only store an encrypted copy that we can't read, plus who sent it, who received it, when, whether it's been read, and a short code that identifies which device key was used.</li>
+<li><b>End-to-end encrypted messages.</b> For these, we only store an encrypted copy that we can't read, plus who sent it, who received it, when, whether it's been read, and a short code that identifies which device key was used. Emoji reactions in these chats are encrypted the same way.</li>
 <li><b>Things you tell us directly.</b> If you email us, we keep the email and our reply.</li>
 </ul>
 <h3>Information from your device</h3>
@@ -48,7 +49,8 @@ function policyHtml(cfg) {
 <h3>Information collected automatically</h3>
 <ul>
 <li><b>Technical information.</b> Like most online services, our providers automatically log technical details when your device connects, such as your IP address, browser type, device type, the time of the request and any errors. These logs are used to keep the service running and secure.</li>
-<li><b>Usage counts.</b> We count how many animal identifications each account uses each day, so we can apply a fair daily limit.</li>
+<li><b>Usage counts.</b> We count how many animal identifications each account uses each day, so we can apply a fair daily limit. Likes are counted per day too, so everyone gets the same 3 likes and 1 super like.</li>
+<li><b>Notifications.</b> If you turn on notifications, we store the address your phone's notification service (for example Apple or Google) gives us for your device, so we can send you alerts. We delete it when you turn notifications off or sign out on that phone.</li>
 </ul>
 <p>We don't use advertising trackers, we don't build profiles of you for advertising and we don't use analytics services that track you across other websites.</p>
 
@@ -76,25 +78,28 @@ function policyHtml(cfg) {
 <h2>6. Who can see your information</h2>
 <ul>
 <li><b>Anyone with a Fieldmark account</b> can see your username and profile picture, and can send you a friend request. Profile pictures you upload are stored so that anyone with the link to the image can view it.</li>
-<li><b>Your friends</b>, meaning people whose friend request you accepted or who accepted yours, can see your sightings: the photos, animal names, descriptions, dates and times, place names and map locations. They can also see your favourite three sightings and how many animals you've found.</li>
+<li><b>Your friends</b>, meaning people whose friend request you accepted or who accepted yours, can see your sightings: the photos, animal names, descriptions, dates and times, place names and a rough map location (see section 7). They can also see your favourite three sightings, how many animals you've found, and how many likes and super likes each sighting has.</li>
+<li><b>Likes.</b> The person whose sighting you like can see that you liked it. Other friends only see the number of likes.</li>
+<li><b>Comments</b> are private. A comment can only be seen by the person who wrote it and the person whose sighting it's on. The owner of a sighting can delete comments on it.</li>
 <li><b>Only you</b> can see your notes on sightings and your email address.</li>
 <li><b>Messages</b> can be read by you and the friend you're messaging. Photos sent in messages can only be opened by the two of you.</li>
 <li><b>End-to-end encrypted messages</b> can only be read on the phones of the two people in the chat. We can see that a message was sent, by whom, to whom and when, but not what it says.</li>
 <li><b>Us.</b> The people who run Fieldmark can access the database and file storage when needed to run the service, investigate a problem or a report of misuse, or meet a legal obligation. We don't look through your sightings or messages for any other reason. We can't read end-to-end encrypted messages.</li>
 </ul>
-<p>If you remove a friend, they stop seeing your sightings straight away. Messages you've already exchanged stay in both your chat histories unless they're deleted with your account.</p>
+<p>If you remove a friend, they stop seeing your sightings straight away. Messages you've already exchanged stay in both your chat histories until either of you burns the chat or deletes their account.</p>
 <p>Keep in mind that friends can take screenshots or copy what you share with them. Only accept friend requests from people you know and trust.</p>
 
 <h2>7. Location and the map</h2>
-<p>Sightings with a map location appear as pins on the Fieldmark map. Your pins can be seen by you and your friends, and they show the exact spot that was saved. If you take photos at home or somewhere you'd rather keep private, remove the location before saving (tap "Remove" under the Where box), or turn off location for your camera or for Fieldmark in your phone's settings.</p>
+<p>Sightings with a map location appear as pins on the Fieldmark map. Your pins can be seen by you and your friends. Friends only get a rough location, rounded to a grid about 2 kilometres across, so they can't see the exact spot. The exact spot is stored separately and only you can see it. Place names (like a suburb) can still be seen by friends. If you take photos at home or somewhere you'd rather keep private, remove the location before saving (tap "Remove" under the Where box), or turn off location for your camera or for Fieldmark in your phone's settings.</p>
 <p>To show the map, your phone downloads map images (called tiles) from the OpenStreetMap Foundation's servers. To turn a location into a place name, your phone sends the latitude and longitude of the sighting to OpenStreetMap's Nominatim service. These requests come from your phone, so the OpenStreetMap Foundation receives your IP address and the area of the map you're looking at or the location being looked up. The OpenStreetMap Foundation is based in the United Kingdom and has its own privacy policy.</p>
 
 <h2>8. Service providers and overseas disclosure</h2>
 <p>We use these service providers to run Fieldmark. They only handle your information to provide their service to us.</p>
 <ul>
 <li><b>Supabase</b> stores our database (your account, profile, sightings, notes, friends and messages), stores the photos, handles sign-in and runs the server code that sends photos for identification. Our Supabase data is hosted in ${region}. Supabase is a company based in the United States, and its staff and sub-processors may access data from other countries to support the service.</li>
-<li><b>Netlify</b> hosts the Fieldmark website and app files. It receives technical information such as your IP address when you open Fieldmark. Netlify is based in the United States and serves files from locations around the world.</li>
+<li><b>GitHub</b> (GitHub Pages) hosts the Fieldmark website and app files. It receives technical information such as your IP address when you open Fieldmark. GitHub is based in the United States and serves files from locations around the world.</li>
 <li><b>Anthropic</b> identifies animals in photos, as described in section 5. Anthropic is based in the United States.</li>
+<li><b>Your phone's notification service</b> (Apple for iPhones, Google for most Android phones and Chrome) delivers notifications if you turn them on. The notification is encrypted on our server before it's sent, so only your phone can read it. The service sees that a notification was sent to your device and when.</li>
 <li><b>The OpenStreetMap Foundation</b> provides map tiles and place-name lookups, as described in section 7. It is based in the United Kingdom.</li>
 </ul>
 <p>Because some of these providers are overseas, your personal information may be stored or accessed outside Australia, including in the United States and the United Kingdom. We choose providers with strong security and privacy commitments, but overseas laws may differ from Australian law.</p>
@@ -118,6 +123,7 @@ function policyHtml(cfg) {
 <ul>
 <li>We keep your account, profile, sightings, notes, friends and messages for as long as your account is open.</li>
 <li>When you delete a sighting, the record and its photo are deleted straight away.</li>
+<li>When either person in a chat burns it, all its messages, photos and reactions are deleted straight away, for both people. Fieldmark doesn't save copies of messages on your phone, so they disappear from both phones too. Copies may remain in our providers' backups for a short time, as with any deletion, and someone could still have taken a screenshot before the chat was burned.</li>
 <li>When you delete your account, your profile, sightings, photos, notes, friendships and messages (including messages that friends sent to you) are deleted. Some copies may remain in our providers' backups for a short time, usually up to a few weeks, before they're overwritten.</li>
 <li>Technical logs kept by our providers are usually deleted within a few days to a few months, depending on the provider.</li>
 <li>We keep emails you send us for as long as we need them to help you, and for a reasonable time afterwards in case you contact us again.</li>
@@ -126,9 +132,10 @@ function policyHtml(cfg) {
 <h2>11. Your choices and rights</h2>
 <ul>
 <li><b>Seeing and changing your information.</b> You can see and edit most of your information in the app: your picture, your favourites, your notes and your sightings. To change your email address or get a copy of your information, contact us.</li>
-<li><b>Deleting things.</b> You can delete any sighting from its card. You can delete your whole account from the bottom of your profile.</li>
+<li><b>Deleting things.</b> You can delete any sighting from its card. You can burn any chat with the flame button at the top of the chat, which deletes it for both of you. You can delete your own comments, and comments on your sightings. You can delete your whole account from the bottom of your profile.</li>
 <li><b>Location.</b> You can remove the location from a sighting before saving it, and you can turn location access on or off for Fieldmark in your phone's settings.</li>
 <li><b>Friends.</b> You can decline friend requests and remove friends at any time.</li>
+<li><b>Notifications.</b> You can turn notifications on or off on your profile, or in your phone's settings.</li>
 <li><b>Access and correction.</b> You can ask us for access to the personal information we hold about you, or ask us to correct it. We'll respond within 30 days. We may need to confirm your identity first.</li>
 </ul>
 
