@@ -445,8 +445,9 @@ html.night .avgrid button[aria-pressed=true]{background:#CFCB98;color:#2E2E1E;bo
 .post .frame{position:relative}
 @keyframes burst{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.reveal,.reveal>span,.burst{animation:none}}
-.profbtns{display:flex;flex-direction:column;gap:8px}
-.editp{margin-top:8px;min-height:34px;padding:4px 14px}
+.profbtns{display:grid;grid-template-columns:repeat(2,auto);gap:8px;align-self:flex-start}
+.idxr{display:flex;align-items:center;gap:12px}
+.editp{margin-top:8px;min-height:34px;padding:4px 14px;white-space:nowrap}
 .swatches.seven{grid-template-columns:repeat(7,minmax(0,1fr))}
 .swatches .plain{background:#CFCB98;color:#2E2E1E;box-shadow:inset 0 0 0 1.5px #44442A}
 .nrow{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1.5px solid var(--line);border-radius:12px}

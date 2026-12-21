@@ -335,6 +335,7 @@ function notifList() {
   }
   return out.sort((a, b) => b.at - a.at).slice(0, 80);
 }
+const bellBtn = (ring) => `<button class="ib${ring ? ' ring' : ''}" data-act="notifs" aria-label="Notifications${notifNew() ? ', new' : ''}"><span class="tabic">${sv(I.bell, ring ? 22 : 24)}${notifNew() ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button>`;
 const notifNew = () => { const seen = notifSeen(); return notifList().some(n => n.at > seen); };
 function vNotifs(t) {
   const list = notifList(), seen = t.since ?? notifSeen();
@@ -358,7 +359,7 @@ function vFeed() {
   const unread = unreadCount();
   return `<header class="top"><h1>Fieldmark</h1>
     <button class="ib" data-act="map" aria-label="Map">${sv(I.map, 24)}</button>
-    <button class="ib" data-act="notifs" aria-label="Notifications${notifNew() ? ', new' : ''}"><span class="tabic">${sv(I.bell, 24)}${notifNew() ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button>
+    ${bellBtn()}
     <button class="ib" data-act="messages" aria-label="Messages${unread ? ', new messages' : ''}"><span class="tabic">${sv(I.msg, 24)}${unread ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button></header>
   <main>${tip}${posts.length ? posts.map(p => `<article class="post">
       <div class="who">${avatarHtml(profOf(p.owner), 32)}<button data-act="profile" data-uid="${esc(p.owner)}">${esc(nameOf(p.owner))}</button><span class="t">${ago(p.createdAt)}</span></div>
@@ -667,7 +668,7 @@ function vIndex() {
   }
   const pct = ix.total ? Math.round(ix.found / ix.total * 100) : 0;
   return `<header class="top" style="flex-direction:column;align-items:stretch;gap:12px">
-    <div class="idxhead"><h1 style="font-size:26px">My index</h1>${S.loaded ? `<span><b>${ix.found}</b> <span class="muted">/ ${ix.total} found</span></span>` : ''}</div>
+    <div class="idxhead"><h1 style="font-size:26px">My index</h1><span class="idxr">${S.loaded ? `<span><b>${ix.found}</b> <span class="muted">/ ${ix.total} found</span></span>` : ''}${bellBtn(true)}</span></div>
     <div class="bar" style="background:var(--soft)"><i style="width:${pct}%"></i></div>
     <label class="field" for="search">${sv(I.search, 18)}<input id="search" type="search" placeholder="Search animals or breeds" value="${esc(S.q)}" autocomplete="off"></label>
     ${S.loaded && ix.found ? `<div class="sortrow">${sortChip()}</div>` : ''}</header>
@@ -701,7 +702,7 @@ function vProfile(t) {
     <div class="prof"><div class="avwrap">${avatarHtml(p, 76)}${mine ? `<button class="pencil" data-act="avatar" aria-label="Edit profile">${sv(I.pencil, 15, 2, '#F4F0E4')}</button>` : ''}</div>
       <div class="meta"><div class="un">${esc(nameOf(uid))}</div><div class="muted" style="font-size:14px">${locked ? 'Not friends yet' : !S.loaded ? '&nbsp;' : `${sp.length} found${mine ? ' · ' + S.friends.length + ' friend' + (S.friends.length === 1 ? '' : 's') : ''}`}</div>
         ${mine ? `<button class="btn line sm editp" data-act="avatar">Edit profile</button>` : ''}</div>
-      ${mine ? `<span class="profbtns"><button class="ib ring" data-act="tab" data-tab="friends" aria-label="Add friends">${sv(I.addp, 24)}</button><button class="ib ring" data-act="settings" aria-label="Settings">${sv(I.gear, 24)}</button></span>` : friendButton(uid)}</div>
+      ${mine ? `<span class="profbtns">${bellBtn(true)}<button class="ib ring" data-act="settings" aria-label="Settings">${sv(I.gear, 24)}</button><button class="ib ring" data-act="tab" data-tab="friends" aria-label="Add friends">${sv(I.addp, 24)}</button></span>` : friendButton(uid)}</div>
     ${locked ? `<div class="empty"><div>${doodle('frog', 64)}</div><p>Become friends to see ${esc(nameOf(uid))}'s animals.</p></div>` : `
     ${!mine && !top.length ? '' : `<div class="sec"><h2>${mine ? 'My top 3' : 'Top 3'}</h2>${mine ? `<button data-act="t3open">${top.length ? 'Edit' : 'Pick'}</button>` : ''}</div>
     <div class="top3">${[0, 1, 2].map(i => { const s = top[i];
@@ -768,7 +769,7 @@ function vFriends() {
       <button class="ib ring" data-act="chat" data-uid="${esc(f)}" aria-label="Message ${esc(nameOf(f))}">${sv(I.msg, 22)}</button></div>`; }).join('');
   const waiting = S.outgoing.map(f => `<div class="frow req"><span>${avatarHtml(S.prof[f], 40)}</span><div class="body"><div class="un">${esc(nameOf(f))}</div><div class="sub">Request sent</div></div><button class="btn line sm" data-act="cancelReq" data-uid="${esc(f)}">Cancel</button></div>`).join('');
   const unread = unreadCount();
-  return `<header class="top"><h1 style="font-size:26px">Friends</h1><button class="ib ring" data-act="invite" aria-label="Invite a friend">${sv(I.share, 22)}</button>
+  return `<header class="top"><h1 style="font-size:26px">Friends</h1>${bellBtn(true)}<button class="ib ring" data-act="invite" aria-label="Invite a friend">${sv(I.share, 22)}</button>
     <button class="ib ring" data-act="messages" aria-label="Messages${unread ? ', new messages' : ''}"><span class="tabic">${sv(I.msg, 22)}${unread ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button></header>
   <main>
     <div class="addrow"><label class="field" for="adduser"><span class="muted">@</span><input id="adduser" placeholder="Add by username" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></label><button class="btn dark" data-act="addFriend">Add</button></div>
@@ -1709,7 +1710,11 @@ function listen() {
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, p => onDeleted('msgs', p))
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'secret_messages' }, p => onDeleted('secret', p))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => { loadFriends(); clearTimeout(sightT); sightT = setTimeout(loadSightings, 400); })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sightings' }, () => { clearTimeout(sightT); sightT = setTimeout(loadSightings, 400); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sightings' }, p => {
+      // a like only changes the counts on one card: update that card instead of reloading every sighting
+      const r = p && p.new, i = r && r.id ? S.all.findIndex(x => x.id === r.id) : -1;
+      if (p && p.eventType === 'UPDATE' && i >= 0 && typeof r.like_count === 'number') { S.all[i].likes = r.like_count; S.all[i].supers = r.super_count || 0; S.likeCounts[r.id] = { likes: S.all[i].likes, supers: S.all[i].supers }; render(); return; }
+      clearTimeout(sightT); sightT = setTimeout(loadSightings, 400); })
     .subscribe();
 }
 document.addEventListener('visibilitychange', () => {
