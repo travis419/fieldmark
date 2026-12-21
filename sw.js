@@ -1,6 +1,6 @@
-// Keeps the app's own files on the phone so Fieldmark opens fast and can be installed.
+// Keeps the app's own files on the phone so Purrdex opens fast and can be installed.
 // Only this site's files are cached. Data, photos and map tiles always come from the network.
-const CACHE = 'fieldmark-v9';
+const CACHE = 'fieldmark-v12';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'data.js', 'icons.js', 'policy.js', 'manifest.webmanifest',
   'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css',
   'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-500-normal.woff2', 'fonts/jetbrains-mono-latin-700-normal.woff2', 'fonts/jetbrains-mono-latin-800-normal.woff2',
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
 // Phone notifications. The server only sends a title, a short line and which screen to open.
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
-  e.waitUntil(self.registration.showNotification(String(d.title || 'Fieldmark').slice(0, 80), {
+  e.waitUntil(self.registration.showNotification(String(d.title || 'Purrdex').slice(0, 80), {
     body: String(d.body || '').slice(0, 160), tag: d.tag || undefined, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { open: String(d.open || '') }
   }));
 });

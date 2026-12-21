@@ -1,4 +1,4 @@
-// Fieldmark: spot an animal, snap it, collect it.
+// Purrdex: spot an animal, snap it, collect it.
 // Plain script, no build step. Backend is Supabase (see ../supabase/schema.sql):
 //   profiles, sightings, sighting_notes, friendships, messages, secret_messages tables;
 //   photos + avatars storage buckets; "identify" edge function for animal ID.
@@ -85,12 +85,12 @@ const toS = r => ({ id: r.id, owner: r.user_id, name: r.name, scientific: r.scie
 const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare' };
 // Travis's palette. fg is the text colour that stays readable on each one; sub is for small text.
 const COLORS = {
-  moss: { name: 'Mosswood', bg: '#44442A', fg: '#F4F0E4', sub: '#D9D3BE' },
-  iron: { name: 'Iron Rock', bg: '#503D39', fg: '#F4F0E4', sub: '#D8C9C4' },
-  uluru: { name: 'Uluru Red', bg: '#984631', fg: '#FBF1EB', sub: '#F2CFC2' },
-  olive: { name: 'Olive Green', bg: '#A69F4E', fg: '#22231A', sub: '#3F3B17' },
-  glacier: { name: 'Glacier Mist', bg: '#A7BFD9', fg: '#1F2C38', sub: '#3A4B5C' },
-  almond: { name: 'Almond Cream', bg: '#E9E2D0', fg: '#2E2E1E', sub: '#6B6650' }
+  moss: { name: 'Mosswood', bg: '#44442A', fg: '#F4F0E4', sub: '#D9D3BE', back: '#2B2B1C', box: '#45452D' },
+  iron: { name: 'Iron Rock', bg: '#503D39', fg: '#F4F0E4', sub: '#D8C9C4', back: '#2F2421', box: '#4A3A36' },
+  uluru: { name: 'Uluru Red', bg: '#984631', fg: '#FBF1EB', sub: '#F2CFC2', back: '#4A2217', box: '#6A3526' },
+  olive: { name: 'Olive Green', bg: '#A69F4E', fg: '#22231A', sub: '#3F3B17', back: '#3F3C1C', box: '#5A562C' },
+  glacier: { name: 'Glacier Mist', bg: '#A7BFD9', fg: '#1F2C38', sub: '#3A4B5C', back: '#22303D', box: '#364858' },
+  almond: { name: 'Almond Cream', bg: '#E9E2D0', fg: '#2E2E1E', sub: '#6B6650', back: '#3B3829', box: '#55513E' }
 };
 for (const k in COLORS) COLORS[k].key = k;
 // animal pictures always sit on a light circle with a dark outline; each colour gets a pale version of itself
@@ -98,7 +98,7 @@ const AV_TINT = { moss: '#C3C6A8', iron: '#DCCDC8', uluru: '#EEC6B8', olive: '#E
 const AV_PLAIN = '#CFCB98', AV_INK = '#2E2E1E';
 const colorOf = (key, dflt) => COLORS[key] || COLORS[dflt];
 // a person's chosen card colour, as CSS variables on that card
-function cardStyle(uid) { const p = profOf(uid) || {}; const c = colorOf(p.card_color, 'moss'); return `--cc:${c.bg};--ccfg:${c.fg};--ccsub:${c.sub}`; }
+function cardStyle(uid) { const p = profOf(uid) || {}; const c = colorOf(p.card_color, 'moss'); return `--cc:${c.bg};--ccfg:${c.fg};--ccsub:${c.sub};--ccback:${c.back};--ccbox:${c.box}`; }
 const cardCls = uid => { const p = profOf(uid) || {}; return p.card_color === 'almond' ? ' cc-light' : ''; };
 const rarBadge = s => s.rarity && s.rarity !== 'common' ? `<span class="rar ${s.rarity}">${s.rarity === 'rare' ? '★ ' : ''}${RARITY[s.rarity]}</span>` : '';
 // Crop photos around the animal: object-position keeps this point in view however the photo is cut.
@@ -187,6 +187,18 @@ function clearStack() {
 }
 function go(tab) { S.tab = tab; clearStack(); if (!unwinding && location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab); render(true); }
 function push(scr) { S.stack.push(scr); history.pushState({ fm: S.stack.length }, '', location.hash); S.flipped = false; S.delArm = null; S.sheet = null; render(true); }
+function swipeCard(dir) {
+  const t = topScreen(); if (!t || t.type !== 'card' || !t.list) return;
+  const i = t.list.indexOf(t.id), nid = t.list[i + (dir === 'left' ? 1 : -1)];
+  if (!nid) return;
+  S.swipeDir = dir; replaceTop({ ...t, id: nid }); setTimeout(() => { S.swipeDir = null; }, 400);
+}
+let swipeAt = null;
+app.addEventListener('touchstart', e => { const w = e.target.closest('.flipwrap'); swipeAt = w && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+app.addEventListener('touchend', e => {
+  if (!swipeAt) return; const tc = e.changedTouches[0], dx = tc.clientX - swipeAt.x, dy = tc.clientY - swipeAt.y; swipeAt = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) swipeCard(dx < 0 ? 'left' : 'right');
+}, { passive: true });
 function replaceTop(scr) { if (S.stack.length) S.stack[S.stack.length - 1] = scr; else return push(scr); S.flipped = false; S.delArm = null; render(true); }
 function popLocal() { S.stack.pop(); S.flipped = false; S.delArm = null; S.stickers = false; S.sheet = null; render(true); }
 function pop() { if (S.stack.length && hDepth() === S.stack.length) history.back(); else popLocal(); }
@@ -207,7 +219,10 @@ function editing() { const a = document.activeElement; return a && app.contains(
 function growMsg(el) { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 128) + 'px'; }
 app.addEventListener('focusout', () => setTimeout(() => { if (pending && !editing()) render(); }, 0));
 
+let holdUntil = 0, holdT = null;
+function holdRenders(ms) { holdUntil = Math.max(holdUntil, Date.now() + ms); }
 function render(fresh) {
+  if (!fresh && Date.now() < holdUntil) { clearTimeout(holdT); holdT = setTimeout(() => render(), holdUntil - Date.now() + 10); return; }
   if (S.uid && topScreen() && topScreen().type === 'notifs') markNotifsSeen();
   if (!fresh && editing()) { pending = true; return; }
   pending = false;
@@ -232,11 +247,11 @@ function render(fresh) {
 const logStick = {};
 
 function view() {
-  if (S.phase === 'config') return `<div class="boot" style="padding:24px"><div style="color:var(--moss)">${doodle('koala', 80)}</div><h1 style="margin:10px 0">Fieldmark</h1><p>Fieldmark isn't connected to its database yet. Fill in config.js with your Supabase project address and publishable key.</p></div>`;
-  if (S.phase === 'loading') return `<div class="boot"><h1>Fieldmark</h1><p class="dots">Opening</p></div>`;
+  if (S.phase === 'config') return `<div class="boot" style="padding:24px"><div style="color:var(--moss)">${doodle('koala', 80)}</div><h1 style="margin:10px 0">Purrdex</h1><p>Purrdex isn't connected to its database yet. Fill in config.js with your Supabase project address and publishable key.</p></div>`;
+  if (S.phase === 'loading') return `<div class="boot"><h1>Purrdex</h1><p class="dots">Opening</p></div>`;
   if (S.phase === 'auth') return topScreen() && topScreen().type === 'policy' ? vPolicy(topScreen()) : vAuth();
   if (S.phase === 'newpass') return vNewPass();
-  if (!S.profileLoaded) return `<div class="boot"><h1>Fieldmark</h1><p class="dots">Loading your animals</p></div>`;
+  if (!S.profileLoaded) return `<div class="boot"><h1>Purrdex</h1><p class="dots">Loading your animals</p></div>`;
   if (!S.profile) return vOnboard();
   const top = topScreen();
   let body;
@@ -285,14 +300,14 @@ function vAuth() {
   const a = S.auth, up = a.mode === 'signup', reset = a.mode === 'reset';
   return `<main class="authm">
     <div style="color:var(--moss)">${doodle('koala', 72)}</div>
-    <h1 style="font-size:30px">Fieldmark</h1>
+    <h1 style="font-size:30px">Purrdex</h1>
     <p style="margin:0">Snap the animals you spot, collect them all, and see what your friends find.</p>
     <form class="stack" data-form="auth" novalidate>
       <div><label class="lab" for="au-email">Email</label><div class="field"><input id="au-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" value="${esc(a.email)}" required></div></div>
       ${reset ? '' : `<div><label class="lab" for="au-pass">Password</label><div class="field"><input id="au-pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="8" required></div>${up ? '<p class="muted" style="font-size:12px;margin:6px 4px 0">At least 8 characters.</p>' : ''}</div>`}
       ${a.err ? `<p class="err" role="alert">${esc(a.err)}</p>` : ''}${a.info ? `<p class="note" role="status">${esc(a.info)}</p>` : ''}
       <button class="btn dark wide" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? '<span class="dots">One sec</span>' : (up ? 'Create account' : reset ? 'Email me a reset link' : 'Sign in')}</button>
-      ${up ? `<p class="muted" style="font-size:12px;margin:0">By creating an account you agree to how Fieldmark handles your data in the <button type="button" class="linkish" data-act="policy">privacy policy</button>.</p>` : ''}
+      ${up ? `<p class="muted" style="font-size:12px;margin:0">By creating an account you agree to how Purrdex handles your data in the <button type="button" class="linkish" data-act="policy">privacy policy</button>.</p>` : ''}
     </form>
     <div class="authlinks">
       ${up || reset ? `<button data-act="authMode" data-mode="signin">I have an account. Sign in</button>` : `<button data-act="authMode" data-mode="signup">New here? Create an account</button><button data-act="authMode" data-mode="reset">Forgot your password?</button>`}
@@ -315,7 +330,7 @@ function vNewPass(t) {
 function vOnboard() {
   const icon = S.obIcon || 'koala';
   return `<main style="display:flex;flex-direction:column;gap:18px;padding-top:calc(40px + var(--top))">
-    <h1 style="font-size:28px">Fieldmark</h1>
+    <h1 style="font-size:28px">Purrdex</h1>
     <p style="margin:0">Pick a username so friends can find you.</p>
     <div><label class="lab" for="ob-user">Username</label>
       <div class="field"><span class="muted">@</span><input id="ob-user" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="yourname" value="${esc(S.obName || '')}"></div>
@@ -340,6 +355,7 @@ function notifList() {
     for (const l of list) out.push({ at: Date.parse(l.created_at) || 0, who: l.user_id, kind: l.super ? 'super' : 'like', s: c }); }
   for (const [sid, list] of S.comments) { const c = mine.get(sid); if (!c) continue;
     for (const m of list) if (m.author !== S.uid) out.push({ at: Date.parse(m.created_at) || 0, who: m.author, kind: 'comment', s: c, body: m.body }); }
+  for (const [sid, list] of S.comments) for (const m of list) if (m.reply_to === S.uid && m.author !== S.uid) { const c = S.all.find(x => x.id === sid); if (c) out.push({ at: Date.parse(m.created_at) || 0, who: m.author, kind: 'reply', s: c, body: m.body }); }
   for (const f of S.friendRows || []) {
     if (f.status === 'pending' && f.addressee === S.uid) out.push({ at: Date.parse(f.created_at) || 0, who: f.requester, kind: 'request' });
     if (f.status === 'accepted' && f.requester === S.uid && f.accepted_at) out.push({ at: Date.parse(f.accepted_at) || 0, who: f.addressee, kind: 'accepted' });
@@ -354,13 +370,14 @@ function vNotifs(t) {
   const list = notifList(), seen = t.since ?? notifSeen();
   const text = n => n.kind === 'like' ? `liked your <b>${esc(n.s.name)}</b>` : n.kind === 'super' ? `super liked your <b>${esc(n.s.name)}</b>`
     : n.kind === 'comment' ? `commented on your <b>${esc(n.s.name)}</b>: “${esc(n.body.length > 80 ? n.body.slice(0, 79) + '…' : n.body)}”`
+    : n.kind === 'reply' ? `replied about their <b>${esc(n.s.name)}</b>: “${esc(n.body.length > 80 ? n.body.slice(0, 79) + '…' : n.body)}”`
     : n.kind === 'request' ? 'wants to be friends' : 'accepted your friend request';
-  const icon = n => n.kind === 'super' ? sv(I.star, 15, 2) : n.kind === 'like' ? sv(I.heart, 15, 2) : n.kind === 'comment' ? sv(I.msg, 15, 2) : sv(I.addp, 15, 2);
+  const icon = n => n.kind === 'super' ? sv(I.star, 15, 2) : n.kind === 'like' ? sv(I.heart, 15, 2) : n.kind === 'comment' || n.kind === 'reply' ? sv(I.msg, 15, 2) : sv(I.addp, 15, 2);
   return `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><h1>Notifications</h1></header>
   <main>${list.length ? list.map(n => `<div class="nrow${n.at > seen ? ' new' : ''}">
       <button class="nav" data-act="profile" data-uid="${esc(n.who)}" aria-label="Open ${esc(nameOf(n.who))}">${avatarHtml(profOf(n.who), 44)}<span class="nk ${n.kind}" aria-hidden="true">${icon(n)}</span></button>
-      <button class="nbody" ${n.s ? `data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(n.s.id)}"` : `data-act="profile" data-uid="${esc(n.who)}"`}><span><b>${esc(nameOf(n.who))}</b> ${text(n)}</span><span class="t">${ago(n.at)}${n.at > seen ? '<i class="dot" aria-label="New"></i>' : ''}</span></button>
-      ${n.s ? `<button class="nthumb" data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(n.s.id)}" aria-label="${esc(n.s.name)}"><img src="${esc(thumb(n.s.path))}" alt="" loading="lazy"${fp(n.s)}></button>`
+      <button class="nbody" ${n.s ? `data-act="card" data-uid="${esc(n.s.owner)}" data-id="${esc(n.s.id)}"` : `data-act="profile" data-uid="${esc(n.who)}"`}><span><b>${esc(nameOf(n.who))}</b> ${text(n)}</span><span class="t">${ago(n.at)}${n.at > seen ? '<i class="dot" aria-label="New"></i>' : ''}</span></button>
+      ${n.s ? `<button class="nthumb" data-act="card" data-uid="${esc(n.s.owner)}" data-id="${esc(n.s.id)}" aria-label="${esc(n.s.name)}"><img src="${esc(thumb(n.s.path))}" alt="" loading="lazy"${fp(n.s)}></button>`
         : n.kind === 'request' && S.incoming.includes(n.who) ? `<button class="btn dark sm" data-act="accept" data-uid="${esc(n.who)}">Accept</button>` : ''}</div>`).join('')
     : `<div class="empty"><div>${doodle('bird', 64)}</div><p>Likes, comments and friend requests show up here.</p></div>`}</main>`;
 }
@@ -368,9 +385,9 @@ function unreadCount() { let n = 0; for (const list of S.msgs.values()) for (con
 function vFeed() {
   const all = allPosts(), posts = all.slice(0, S.feedLimit || 80), nums = {};
   const num = (uid, name) => { nums[uid] = nums[uid] || numbers(listOf(uid)); return nums[uid].get(low(name)) || 0; };
-  const tip = !standalone() && !S.tipGone && !localStorage.getItem('fm-tip') ? `<div class="note tip"><span>${/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Tip: open Fieldmark in Safari, then tap Share and Add to Home Screen.' : /Android/.test(navigator.userAgent) ? 'Tip: open the menu and tap Install app.' : 'Tip: add Fieldmark to your home screen.'}</span><button data-act="tipGone" aria-label="Hide tip">${sv(I.close, 18, 2)}</button></div>` : '';
+  const tip = !standalone() && !S.tipGone && !localStorage.getItem('fm-tip') ? `<div class="note tip"><span>${/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Tip: open Purrdex in Safari, then tap Share and Add to Home Screen.' : /Android/.test(navigator.userAgent) ? 'Tip: open the menu and tap Install app.' : 'Tip: add Purrdex to your home screen.'}</span><button data-act="tipGone" aria-label="Hide tip">${sv(I.close, 18, 2)}</button></div>` : '';
   const unread = unreadCount();
-  return `<header class="top"><h1>Fieldmark</h1>
+  return `<header class="top"><h1>Purrdex</h1>
     <button class="ib" data-act="map" aria-label="Map">${sv(I.map, 24)}</button>
     ${topIcons()}</header>
   <main>${tip}${posts.length ? posts.map(p => `<article class="post">
@@ -401,7 +418,7 @@ function vCapture() {
     <div class="frame${cardCls(S.uid)}" style="${cardStyle(S.uid)}">${c.preview ? `<img src="${esc(c.preview)}" alt="Your photo"${fp(r && { fx: r.focus_x, fy: r.focus_y })}>` : `<div style="aspect-ratio:4/3.4;border-radius:15px;background:#5a5a3d"></div>`}
       <div style="padding:12px 10px 10px"><span class="kick">${named ? '#NEW · ' + esc(cat) : 'NEW SIGHTING'}</span><span class="big">${named ? esc(r.name) : (c.status === 'id' || c.status === 'prep' ? '<span class="dots">Identifying</span>' : 'Unknown animal')}</span></div></div>
     ${pill}
-    ${named && (r.origin || r.fact) ? `<section class="info">${r.origin ? `<div><div class="k">Where it's from</div>${esc(r.origin)}</div>` : ''}${r.origin && r.fact ? '<hr>' : ''}${r.fact ? `<div><div class="k">Fun fact</div>${esc(r.fact)}</div>` : ''}</section>` : ''}
+    ${named && (r.origin || r.fact) ? `<section class="info">${r.origin ? `<div><div class="k">Origins</div>${esc(r.origin)}</div>` : ''}${r.origin && r.fact ? '<hr>' : ''}${r.fact ? `<div><div class="k">Fun fact</div>${esc(r.fact)}</div>` : ''}</section>` : ''}
     <div style="margin-top:14px">${showFix ? `<label class="lab" for="fix">What animal is it?</label>
       <div class="addrow" style="margin:0"><div class="field"><input id="fix" placeholder="e.g. possum" autocomplete="off" value="${esc(c.fix || '')}"></div>
       <button class="btn dark" data-act="fixGo" ${c.status === 'id' ? 'disabled' : ''}>Look up</button></div>`
@@ -426,20 +443,20 @@ function vCard(t) {
     ${avatarHtml(profOf(t.uid), 34)}<button data-act="profile" data-uid="${esc(t.uid)}" style="font-weight:600">${esc(nameOf(t.uid))}</button><span style="flex:1"></span>
     ${s.lat != null ? `<button class="ib" data-act="mapAt" data-uid="${esc(t.uid)}" data-id="${esc(s.id)}" aria-label="Show on map">${sv(I.map, 22)}</button>` : ''}</header>
   <main class="stack">
-    <div class="flipwrap">${S.flipped ? '' : `<button class="ib expand" data-act="viewPhoto" data-src="${esc(photo(s.path))}" aria-label="Open the photo full size">${sv(I.expand, 20, 2, '#F4F0E4')}</button>`}<div class="flip ${S.flipped ? 'on' : ''}">
+    <div class="flipwrap${S.swipeDir ? ' in-' + S.swipeDir : ''}">${S.flipped ? '' : `<button class="ib expand" data-act="viewPhoto" data-src="${esc(photo(s.path))}" aria-label="Open the photo full size">${sv(I.expand, 20, 2, '#F4F0E4')}</button>`}<div class="flip ${S.flipped ? 'on' : ''}">
       <button class="frame tall face rar-${esc(s.rarity)}${cardCls(t.uid)}" style="${cardStyle(t.uid)}" data-act="flip" aria-label="Flip card to see when and where" ${S.flipped ? 'tabindex="-1" aria-hidden="true"' : ''}>
         <img src="${esc(photo(s.path))}" alt="${esc(s.name)}"${fp(s)}>
         <div style="padding:12px 10px 10px"><span class="kick">#${pad(n)} · ${esc(cat.name)} ${rarBadge(s)}</span><span class="big">${esc(s.name)}</span></div></button>
-      <div class="face backf" ${S.flipped ? '' : 'aria-hidden="true"'}>
+      <div class="face backf" style="${cardStyle(t.uid)}" ${S.flipped ? '' : 'aria-hidden="true"'}>
         <button data-act="flip" style="display:flex;flex-direction:column;gap:12px;text-align:left" aria-label="Flip card back to the photo" ${S.flipped ? '' : 'tabindex="-1"'}>
           <span class="kick" style="align-self:center">#${pad(n)} · ${esc(s.name)}</span>
           <span><span class="date">${esc(longDate(s.takenAt || s.createdAt))}</span><br>${esc(clock(s.takenAt || s.createdAt))}</span>
-          <span class="place">${sv(I.pin, 18, 1.8, '#A69F4E')}<span>${esc(where)}${s.lat != null ? (mine && s.exact ? `<span class="coords">${esc(s.lat.toFixed(4))}, ${esc(s.lng.toFixed(4))}</span><span class="coords">Friends see this within about 2 km</span>` : !mine ? '<span class="coords">Location shown within about 2 km</span>' : '') : ''}</span></span></button>
+          <span class="place">${sv(I.pin, 18, 1.8, '#A69F4E')}<span>${esc(where)}</span></span></button>
         ${mine ? `<div class="notebox"><label class="lab" for="note">My note</label><textarea id="note" data-id="${esc(s.id)}" placeholder="What happened? Only you can see this." ${S.flipped ? '' : 'tabindex="-1"'}>${esc(note)}</textarea></div>` : ''}
-        ${s.origin ? `<div class="binfo"><span class="k">Where it's from</span>${esc(s.origin)}</div>` : ''}${s.fact ? `<div class="binfo"><span class="k">Fun fact</span>${esc(s.fact)}</div>` : ''}
+        ${s.origin ? `<div class="binfo"><span class="k">Origins</span>${esc(s.origin)}</div>` : ''}${s.fact ? `<div class="binfo"><span class="k">Fun fact</span>${esc(s.fact)}</div>` : ''}
         <span style="font-size:12px;color:#BDB79F">Tap the top of the card to flip back</span>
       </div></div>${S.reveal === s.id ? `<button class="reveal ${esc(s.rarity)}" data-act="revealGone" aria-label="Close"><span>${s.rarity === 'rare' ? sv(I.star, 46, 2) : sv(I.star, 38, 2)}<b>${RARITY[s.rarity]} card!</b><small>${s.rarity === 'rare' ? 'About 1 in 17 saves' : 'About 1 in 4 saves'}</small></span></button>` : ''}</div>
-    ${S.flipped ? '' : `<p class="hint" style="margin:0">Tap the card to flip it${s.origin || s.fact ? " for when, where and a fun fact" : ''}</p>`}
+    ${S.flipped ? '' : `<p class="hint" style="margin:0">Tap the card to flip it${t.list && t.list.length > 1 ? `. Swipe for the next one (${t.list.indexOf(s.id) + 1} of ${t.list.length})` : ''}</p>`}
     ${s.rarity !== 'common' ? `<p class="rarnote">${rarBadge(s)} ${s.rarity === 'rare' ? 'About 1 in 17 saves turns out rare.' : 'About 1 in 4 saves turns out uncommon.'} It's random every time you save, like opening a pack.</p>` : ''}
     ${likesBox(s, mine)}
     ${commentsBox(s, mine)}
@@ -466,12 +483,12 @@ function setNight(on) {
 }
 function nightRow() {
   const on = document.documentElement.classList.contains('night');
-  return `<div class="sec"><h2>Night mode</h2></div><div class="pushrow"><span class="muted">Darker colours for using Fieldmark at night</span><button class="switch" role="switch" aria-checked="${on}" aria-label="Night mode" data-act="nightToggle"><i></i></button></div>`;
+  return `<div class="sec"><h2>Night mode</h2></div><div class="pushrow"><span class="muted">Darker colours for using Purrdex at night</span><button class="switch" role="switch" aria-checked="${on}" aria-label="Night mode" data-act="nightToggle"><i></i></button></div>`;
 }
 function pushRow() {
   const st = S.push;
   const text = { on: 'On for new messages, likes and comments', off: 'Get a notification for new messages, likes and comments', busy: 'One sec',
-    install: 'Add Fieldmark to your home screen from Safari first, then turn this on there.', denied: "Notifications are blocked for Fieldmark. Turn them on in your phone's Settings, then come back.",
+    install: 'Add Purrdex to your home screen from Safari first, then turn this on there.', denied: "Notifications are blocked for Purrdex. Turn them on in your phone's Settings, then come back.",
     unsupported: "This browser can't show notifications." }[st] || '';
   const can = st === 'on' || st === 'off';
   return `<div class="sec"><h2>Notifications</h2></div>
@@ -512,7 +529,7 @@ function openFrom(open) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open && S.uid) openFrom(e.data.open); });
 
 // ----- sorting (index and cards) -----
-const SORTS = { number: 'Default order', name: 'Name A to Z', newest: 'Newest photo', oldest: 'Oldest photo', rarity: 'Rarity' };
+const SORTS = { number: 'Default order', added: 'Recently added', name: 'Name A to Z', newest: 'Newest photo', oldest: 'Oldest photo', rarity: 'Rarity' };
 const RANK = { rare: 2, uncommon: 1, common: 0 };
 function sortKey() { if (!S.sort) { try { S.sort = localStorage.getItem('fm-sort'); } catch {} } if (!SORTS[S.sort]) S.sort = 'number'; return S.sort; }
 // items: { name, num, photos: [sightings] }
@@ -520,7 +537,8 @@ function sortGroups(items) {
   const k = sortKey(), when = s => s.takenAt || s.createdAt;
   const newest = it => Math.max(...it.photos.map(when)), oldest = it => Math.min(...it.photos.map(when));
   const best = it => Math.max(...it.photos.map(s => RANK[s.rarity] || 0));
-  const cmp = { number: (a, b) => a.num - b.num, name: (a, b) => a.name.localeCompare(b.name, 'en') || a.num - b.num,
+  const added = it => Math.max(...it.photos.map(s => s.createdAt));
+  const cmp = { number: (a, b) => a.num - b.num, added: (a, b) => added(b) - added(a), name: (a, b) => a.name.localeCompare(b.name, 'en') || a.num - b.num,
     newest: (a, b) => newest(b) - newest(a), oldest: (a, b) => oldest(a) - oldest(b), rarity: (a, b) => best(b) - best(a) || a.num - b.num }[k];
   return items.sort(cmp);
 }
@@ -530,7 +548,7 @@ function sortCats(cats, ix) {
   const mine = mineList(), when = s => s.takenAt || s.createdAt;
   const inCat = c => mine.filter(s => (CAT[s.cat] ? s.cat : 'other') === c.key);
   const score = c => { const l = inCat(c); if (!l.length) return null;
-    return k === 'newest' ? Math.max(...l.map(when)) : k === 'oldest' ? -Math.min(...l.map(when)) : k === 'rarity' ? Math.max(...l.map(s => RANK[s.rarity] || 0)) * 1e6 + l.length : 0; };
+    return k === 'added' ? Math.max(...l.map(s => s.createdAt)) : k === 'newest' ? Math.max(...l.map(when)) : k === 'oldest' ? -Math.min(...l.map(when)) : k === 'rarity' ? Math.max(...l.map(s => RANK[s.rarity] || 0)) * 1e6 + l.length : 0; };
   if (k === 'name') return [...cats].sort((a, b) => a.name.localeCompare(b.name, 'en'));
   return [...cats].map((c, i) => ({ c, i, v: score(c) })).sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity) || a.i - b.i).map(x => x.c);
 }
@@ -545,7 +563,7 @@ function cardGrid(uid, list) {
   return `<div class="cards">${order.map(([k, g]) => {
     g.sort((a, b) => b.createdAt - a.createdAt);
     const best = g.reduce((m, x) => rank[x.rarity] > rank[m.rarity] ? x : m, g[0]), cover = g[0], n = nums.get(k);
-    const act = g.length > 1 ? `data-act="stack" data-uid="${esc(uid)}" data-key="${esc(k)}"` : `data-act="card" data-uid="${esc(uid)}" data-id="${esc(cover.id)}"`;
+    const act = g.length > 1 ? `data-act="stack" data-uid="${esc(uid)}" data-key="${esc(k)}" data-id="${esc(cover.id)}"` : `data-act="card" data-uid="${esc(uid)}" data-id="${esc(cover.id)}"`;
     return `<button ${act} class="${cardCls(uid).trim()}" style="${cardStyle(uid)}" aria-label="#${pad(n)} ${esc(cover.name)}${g.length > 1 ? ', spotted ' + g.length + ' times' : ''}"><img src="${esc(thumb(cover.path))}" alt="" loading="lazy"${fp(cover)}><span class="n">#${pad(n)}</span>${best.rarity !== 'common' ? `<span class="rdot ${best.rarity}" aria-hidden="true">${best.rarity === 'rare' ? '★' : '◆'}</span>` : ''}${g.length > 1 ? `<span class="xn">×${g.length}</span>` : ''}</button>`;
   }).join('')}</div>`;
 }
@@ -581,7 +599,10 @@ function likesBox(s, mine) {
 }
 function commentsBox(s, mine) {
   const list = S.comments.get(s.id) || [];
-  if (mine) return list.length ? `<section class="comments"><h2>Comments</h2><p class="muted csub" style="margin:0 2px 4px">Only you can see these. Reply goes to your chat.</p>${list.map(c => commentRow(c, true)).join('')}</section>` : '';
+  if (mine) { const rt = S.replyTo && S.replyTo.sid === s.id ? S.replyTo.who : null;
+    return list.length ? `<section class="comments"><h2>Comments</h2><p class="muted csub" style="margin:0 2px 4px">Each comment is between you and the person who wrote it.</p>${list.map(c => commentRow(c, true)).join('')}
+    ${rt ? `<form class="cform" data-form="comment" data-id="${esc(s.id)}" data-reply="${esc(rt)}"><div class="field"><textarea id="ctext" rows="1" maxlength="500" placeholder="Reply to ${esc(nameOf(rt))}" aria-label="Reply to ${esc(nameOf(rt))}"></textarea></div><button class="btn dark sm" type="submit">Reply</button></form>
+      <p class="muted csub"><button class="linkish" data-act="replyCancel">Cancel</button><span class="ccount" id="ccount" aria-live="polite"></span></p>` : ''}</section>` : ''; }
   if (!isFriend(s.owner)) return '';
   return `<section class="comments"><h2>Comment</h2>
     ${list.map(c => commentRow(c, false)).join('')}
@@ -589,33 +610,36 @@ function commentsBox(s, mine) {
     <p class="muted csub"><span>Only ${esc(nameOf(s.owner))} sees your comments.</span><span class="ccount" id="ccount" aria-live="polite"></span></p></section>`;
 }
 function commentRow(c, mine) {
-  return `<div class="crow"><div class="cbody"><b>${esc(c.author === S.uid ? 'You' : nameOf(c.author))}</b> <span class="t">${ago(Date.parse(c.created_at))}</span><div>${esc(c.body)}</div></div>
+  const to = c.reply_to && mine && c.author === S.uid ? ` <span class="t">to ${esc(nameOf(c.reply_to))}</span>` : '';
+  return `<div class="crow${c.reply_to ? ' rep' : ''}"><div class="cbody"><b>${esc(c.author === S.uid ? 'You' : nameOf(c.author))}</b>${to} <span class="t">${ago(Date.parse(c.created_at))}</span><div>${esc(c.body)}</div></div>
     ${mine && c.author !== S.uid && isFriend(c.author) ? `<button class="btn line sm creply" data-act="replyComment" data-id="${esc(c.id)}">Reply</button>` : ''}
     ${mine || c.author === S.uid ? `<button class="ib" data-act="delComment" data-id="${esc(c.id)}" aria-label="Delete comment">${sv(I.close, 18, 2)}</button>` : ''}</div>`;
 }
-async function giveLike(id, isSuper) {
+async function giveLike(id, isSuper, shown) {
   try { localStorage.setItem('fm-liked', '1'); } catch {}
+  if (!shown) { likeNow(id, isSuper); render(); }
   const { data, error } = await sb.rpc('give_like', { sid: id, is_super: !!isSuper });
-  if (error) { toast("That like didn't go through. Try again."); return; }
+  if (error) { toast("That like didn't go through. Try again."); await loadLikes(); render(); return; }
   const msg = { none_left: isSuper ? "You've used today's super like. It's back at midnight." : "You've used today's 3 likes. They're back at midnight.", already: 'You already liked this one.', own: "You can't like your own photo.", not_found: "You can only like friends' photos." }[data];
-  toast(msg || (isSuper ? 'Super liked' : 'Liked'));
+  if (msg) toast(msg); // a like that worked needs no words: the heart says it
   if (data === 'ok') notify('like', id);
   await loadLikes(); render();
 }
 async function takeBack(id) { await sb.rpc('take_back_like', { sid: id }); await loadLikes(); render(); }
-async function postComment(id, body) {
-  const { data, error } = await sb.from('comments').insert({ sighting_id: id, body }).select().single();
+async function postComment(id, body, replyTo) {
+  const row = { sighting_id: id, body }; if (replyTo) row.reply_to = replyTo;
+  const { data, error } = await sb.from('comments').insert(row).select().single();
+  if (!error && replyTo) S.replyTo = null;
   if (error) { toast("That comment didn't post. Try again."); return; }
   notify('comment', data.id);
   await loadComments(); render();
 }
 // the owner's reply goes into their chat with the person who commented
-async function replyComment(id) {
+function replyComment(id) {
   let c = null, sid = null; for (const [k, list] of S.comments) { const x = list.find(y => y.id === id); if (x) { c = x; sid = k; break; } }
   if (!c) return;
-  const s = S.all.find(x => x.id === sid), q = c.body.length > 60 ? c.body.slice(0, 59) + '…' : c.body;
-  await openChat(c.author);
-  setTimeout(() => { const t = $('#msgtext'); if (t) { t.value = `Re your comment on my ${s ? s.name : 'card'} ("${q}"): `; growMsg(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 60);
+  S.replyTo = { sid, who: c.author }; render(true);
+  setTimeout(() => { const t = $('#ctext'); if (t) { t.focus(); t.scrollIntoView({ block: 'center' }); } }, 60);
 }
 async function delComment(id) {
   const { error } = await sb.from('comments').delete().eq('id', id);
@@ -649,8 +673,8 @@ async function loadComments() {
 }
 
 // ----- index -----
-function tile(item, s, code, hint) {
-  if (s) return `<button class="tile" data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(s.id)}"><span class="sq found${cardCls(S.uid)}" style="${cardStyle(S.uid)}"><img src="${esc(thumb(s.path))}" alt="" loading="lazy"${fp(s)}><span class="n">${code}</span></span><b>${esc(item)}</b></button>`;
+function tile(item, s, code, hint, count) {
+  if (s) return `<button class="tile" ${count > 1 ? `data-act="stack" data-key="${esc(low(s.name))}"` : 'data-act="card"'} data-uid="${esc(S.uid)}" data-id="${esc(s.id)}"><span class="sq found${cardCls(S.uid)}" style="${cardStyle(S.uid)}"><img src="${esc(thumb(s.path))}" alt="" loading="lazy"${fp(s)}><span class="n">${code}</span>${count > 1 ? `<span class="xn">×${count}</span>` : ''}</span><b>${esc(item)}</b></button>`;
   if (hint === true) return `<div class="tile unseen"><span class="sq">?<span class="n">${code}</span></span><b>${esc(item)}</b><span class="nf">Not found yet</span></div>`;
   return `<div class="tile unseen"><span class="sq">?<span class="n">${code}</span></span>${esc(hint)}</div>`;
 }
@@ -662,7 +686,7 @@ function catTiles(b) {
   // found ones first, in card number order (#001, #002...), so a new find is never buried behind rows of question marks
   const nums = numbers(mineList()), mine = mineList();
   const found = sortGroups(all.filter(x => x.s).map(x => ({ ...x, num: nums.get(low(x.s.name)) || 0, photos: mine.filter(m => low(m.name) === low(x.s.name)) }))), todo = all.filter(x => !x.s);
-  return found.concat(todo).map(x => tile(x.name, x.s, x.code, x.hint)).join('');
+  return found.concat(todo).map(x => tile(x.name, x.s && x.photos ? [...x.photos].sort((a, b) => b.createdAt - a.createdAt)[0] : x.s, x.code, x.hint, x.photos ? x.photos.length : 0)).join('');
 }
 function vIndex() {
   const ix = indexFor(mineList()), q = low(S.q);
@@ -674,8 +698,10 @@ function vIndex() {
       b.cat.items.forEach((it, i) => { if (!low(it[0]).includes(q)) return; const s = b.seen.get(it[0]), code = L + String(i + 1).padStart(2, '0'); (s ? found : todo).push({ name: it[0], s, code }); });
       b.extras.forEach((s, i) => { if (low(s.name).includes(q)) found.push({ name: s.name, s, code: L + String(b.cat.items.length + i + 1).padStart(2, '0') }); }); }
     const hits = sortGroups(found.map(x => ({ ...x, num: nums.get(low(x.s.name)) || 0, photos: mine.filter(m => low(m.name) === low(x.s.name)) })))
-      .map(x => tile(x.name, x.s, x.code)).concat(todo.map(x => tile(x.name, null, x.code, true)));
+      .map(x => tile(x.name, [...x.photos].sort((a, b) => b.createdAt - a.createdAt)[0] || x.s, x.code, undefined, x.photos.length)).concat(todo.map(x => tile(x.name, null, x.code, true)));
     body = hits.length ? `<div class="grid3">${hits.join('')}</div>` : `<p class="empty">No animals or breeds match that.</p>`;
+  } else if (sortKey() !== 'number' && ix.found) {
+    body = cardGrid(S.uid, mineList()); // a sort picked: every card you've added, in that order
   } else {
     body = `<div class="grid2">${sortCats(CATEGORIES.filter(c => c.items.length || ix.cats[c.key].found), ix).map(c => { const b = ix.cats[c.key]; const pct = b.total ? Math.round(b.found / b.total * 100) : 0;
       return `<button class="cat" data-act="cat" data-key="${c.key}" aria-label="${esc(c.name)}, ${b.found} of ${b.total} found"><span class="ic">${doodle(c.icon, 60)}</span><span class="nm">${esc(c.name)}<span><b>${b.found}</b>/${b.total}</span></span><span class="bar"><i style="width:${pct}%"></i></span></button>`; }).join('')}</div>`;
@@ -750,7 +776,10 @@ function vAvatar() {
   return `<header class="top"><button class="back" data-act="pop">${sv(I.back, 22, 2)}Profile</button></header>
   <main class="stack" style="align-items:stretch">
     <h1 style="font-size:26px">Edit profile</h1>
-    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0">${prev}<b>${esc(nameOf(S.uid))}</b></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0">${prev}</div>
+    <div><label class="lab" for="unameIn">Username</label>
+      <div class="field"><span class="muted">@</span><input id="unameIn" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" value="${esc(d.username ?? ((S.profile && S.profile.username) || ''))}"></div>
+      ${S.unameErr ? `<p class="err">${esc(S.unameErr)}</p>` : '<p class="muted csub" style="margin:6px 2px 0">3 to 20 letters, numbers, dots or underscores. Friends stay friends if you change it.</p>'}</div>
     <label for="avIn" class="btn brown wide">${sv(I.cam, 22, 2)}Use a photo</label>
     <span class="lab" style="margin-top:6px">Or pick an animal</span>
     <div class="avgrid">${Object.keys(DOODLES).map(k => `<button data-act="avIcon" data-icon="${k}" aria-label="${k}" aria-pressed="${d.type !== 'photo' && (d.icon || 'koala') === k}">${doodle(k, 54)}</button>`).join('')}</div>
@@ -952,11 +981,37 @@ app.addEventListener('pointermove', e => { if (pressAt && Math.hypot(e.clientX -
 app.addEventListener('contextmenu', e => { if (e.target.closest('.bub[data-mid]')) e.preventDefault(); });
 function openReact(mid) { S.reactFor = mid; S.stickers = false; render(); }
 let tapAt = { id: '', at: 0 };
+// a light tap felt in the hand: iPhone (Safari 18+) gives one when a switch toggles; Android uses vibrate
+let hapticEl = null;
+function haptic() {
+  try { if (navigator.vibrate) { navigator.vibrate(12); return; }
+    if (!hapticEl) { hapticEl = document.createElement('label'); hapticEl.className = 'hap'; hapticEl.setAttribute('aria-hidden', 'true'); hapticEl.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(hapticEl); }
+    hapticEl.click(); } catch {}
+}
+// the like moment: a heart (or a gold star for a super like) pops over the photo or button, outside the screen
+// so a refresh underneath can't cut it short
+function celebrate(el, kind, small) {
+  const box = (el.querySelector('img') || el).getBoundingClientRect();
+  const fx = document.createElement('div'); fx.className = 'pop ' + kind + (small ? ' small' : ''); fx.setAttribute('aria-hidden', 'true');
+  fx.style.left = (box.left + box.width / 2) + 'px'; fx.style.top = (box.top + box.height / 2) + 'px';
+  const icon = kind === 'super' ? I.star : I.heart, size = small ? 40 : 96;
+  fx.innerHTML = `<i class="ring"></i>${kind === 'super' ? '<i class="sp"></i>'.repeat(8) : ''}<span class="ic">${sv(icon, size, 1.6)}</span>`;
+  document.body.appendChild(fx); setTimeout(() => fx.remove(), 1100);
+  haptic();
+}
+// count the like on screen straight away; the server catches up underneath
+function likeNow(id, isSuper) {
+  S.myLikes.set(id, !!isSuper);
+  const c = S.likeCounts[id] || { likes: 0, supers: 0 }; S.likeCounts[id] = isSuper ? { ...c, supers: c.supers + 1 } : { ...c, likes: c.likes + 1 };
+  if (S.left) S.left = isSuper ? { ...S.left, super: Math.max(0, S.left.super - 1) } : { ...S.left, like: Math.max(0, S.left.like - 1) };
+}
 function dblLike(el, id) {
-  const burst = document.createElement('span'); burst.className = 'burst'; burst.innerHTML = sv(I.heart, 84, 2); el.appendChild(burst); setTimeout(() => burst.remove(), 900);
-  if (S.myLikes.has(id)) return toast('You already liked this');
+  celebrate(el, 'like');
+  if (S.myLikes.has(id)) return;
   if (!S.left || S.left.like <= 0) return toast('No likes left today. They come back at midnight.');
-  giveLike(id, false);
+  likeNow(id, false); holdRenders(1000);
+  const cap = el.querySelector('.capr'); if (cap) { const c = S.likeCounts[id]; cap.innerHTML = likeIcons(c, true) + cap.innerHTML.replace(/^[\s\S]*?(#\d+)$/, '$1'); cap.querySelector('.lk')?.classList.add('bump'); }
+  giveLike(id, false, true);
 }
 app.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || !app.contains(el)) return;
@@ -980,9 +1035,10 @@ app.addEventListener('click', e => {
     sortPick: () => { S.sort = d.k; try { localStorage.setItem('fm-sort', d.k); } catch {} S.sheet = null; render(); },
     stack: () => push({ type: 'stack', uid: d.uid, key: d.key }),
     pushToggle: () => togglePush(),
-    like: () => giveLike(d.id, !!d.super),
+    like: () => { if (el.disabled) return; celebrate(el, d.super ? 'super' : 'like', true); giveLike(d.id, !!d.super); },
     unlike: () => takeBack(d.id),
     delComment: () => delComment(d.id),
+    replyCancel: () => { S.replyTo = null; render(); },
     replyComment: () => replyComment(d.id),
     viewPhoto: () => openViewer(d.src, d.fx, d.fy),
     closeViewer: () => closeViewer(),
@@ -999,7 +1055,10 @@ app.addEventListener('click', e => {
     profile: () => d.uid === S.uid ? go('me') : openProfile(d.uid),
     card: () => {
       const post = el.closest('.post');
-      if (!post || d.uid === S.uid || !isFriend(d.uid)) return push({ type: 'card', uid: d.uid, id: d.id });
+      if (!post) { const box = el.closest('.cards, .grid3, .stackgrid, .top3');
+        const list = box ? [...box.querySelectorAll('[data-act=card], [data-act=stack]')].map(b => b.dataset.id).filter(Boolean) : null;
+        return push({ type: 'card', uid: d.uid, id: d.id, list: list && list.length > 1 ? [...new Set(list)] : null }); }
+      if (d.uid === S.uid || !isFriend(d.uid)) return push({ type: 'card', uid: d.uid, id: d.id });
       if (tapAt.id === d.id && Date.now() - tapAt.at < 320) { clearTimeout(tapAt.t); tapAt = { id: '', at: 0 }; return dblLike(el, d.id); }
       clearTimeout(tapAt.t); tapAt = { id: d.id, at: Date.now(), t: setTimeout(() => { tapAt = { id: '', at: 0 }; push({ type: 'card', uid: d.uid, id: d.id }); }, 320) };
     },
@@ -1044,7 +1103,7 @@ app.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target.dataset.form;
   if (f === 'auth') authSubmit();
-  if (f === 'comment') { const inp = $('#ctext'); const body = (inp?.value || '').trim(); if (!body) return; inp.value = ''; growMsg(inp); postComment(e.target.dataset.id, body.slice(0, 500)); }
+  if (f === 'comment') { const inp = $('#ctext'); const body = (inp?.value || '').trim(); if (!body) return; inp.value = ''; growMsg(inp); postComment(e.target.dataset.id, body.slice(0, 500), e.target.dataset.reply || null); }
   if (f === 'newpass') newPassSubmit();
   if (f === 'chat' || f === 'secret') {
     const inp = $('#msgtext'); const body = (inp?.value || '').trim(); if (!body) return; inp.value = ''; growMsg(inp);
@@ -1063,6 +1122,7 @@ app.addEventListener('input', e => {
   if (e.target.id === 'adduser') S.addErr = '';
   if (e.target.id === 'note') queueNote(e.target.dataset.id, e.target.value);
   if (e.target.id === 'msgtext' || e.target.id === 'ctext') growMsg(e.target);
+  if (e.target.id === 'unameIn') S.avDraft = { ...S.avDraft, username: e.target.value };
   if (e.target.id === 'ctext') { const n = e.target.value.length, el = $('#ccount'); if (el) el.textContent = n > 400 ? `${n}/500` : ''; }
 });
 app.addEventListener('keydown', e => {
@@ -1217,7 +1277,7 @@ function locate(c) {
     c.locBusy = false; c.loc = { lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }; render(); placeName(c);
   }, err => {
     if (S.cap !== c) return;
-    c.locBusy = false; c.locErr = err && err.code === 1 ? 'Location is switched off for Fieldmark.' : "Couldn't find your location."; render();
+    c.locBusy = false; c.locErr = err && err.code === 1 ? 'Location is switched off for Purrdex.' : "Couldn't find your location."; render();
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 }
 const STATES = { 'New South Wales': 'NSW', 'Queensland': 'QLD', 'Victoria': 'VIC', 'Tasmania': 'TAS', 'South Australia': 'SA', 'Western Australia': 'WA', 'Northern Territory': 'NT', 'Australian Capital Territory': 'ACT' };
@@ -1339,7 +1399,11 @@ async function saveProfile(patch) {
 }
 async function saveTop3() { try { await saveProfile({ top3: [...S.top3Draft] }); S.sheet = null; render(); } catch { toast("Your top 3 didn't save. Try again."); } }
 async function saveAvatar() {
-  const d = S.avDraft || {}; S.avSaving = true; render();
+  const d = S.avDraft || {};
+  const un = ($('#unameIn')?.value ?? d.username ?? '').trim().toLowerCase().replace(/^@/, ''), oldName = (S.profile && S.profile.username) || '';
+  S.unameErr = '';
+  if (un && un !== oldName && !validName(un)) { S.unameErr = 'Use 3 to 20 letters, numbers, dots or underscores.'; S.avDraft = { ...d, username: un }; render(true); return; }
+  S.avSaving = true; S.avDraft = { ...d, username: un }; render();
   try {
     let avatar = { type: 'icon', icon: d.icon || 'koala' };
     if (d.type === 'photo') {
@@ -1347,6 +1411,11 @@ async function saveAvatar() {
       else avatar = { type: 'photo', path: d.path };
     }
     const old = S.profile && S.profile.avatar;
+    if (un && un !== oldName) {
+      const { error } = await sb.from('profiles').update({ username: un }).eq('id', S.uid);
+      if (error) { S.avSaving = false; S.unameErr = /duplicate|unique|23505/i.test((error.message || '') + (error.code || '')) ? 'That username is taken. Try another.' : "Your username didn't save. Try again."; render(true); return; }
+      S.profile = { ...S.profile, username: un }; S.prof[S.uid] = S.profile;
+    }
     const colours = {}; if (d.avatar_color) colours.avatar_color = d.avatar_color === 'none' ? null : d.avatar_color; if (d.card_color) colours.card_color = d.card_color;
     try { await saveProfile({ avatar, ...colours }); }
     catch (e) { if (!Object.keys(colours).length || !/avatar_color|card_color|column|schema cache/i.test((e && e.message) || '')) throw e; await saveProfile({ avatar }); toast('Colours need the latest database update (schema.sql).'); }
@@ -1395,9 +1464,9 @@ async function removeFriendship(uid, msg) {
   await loadFriends(); toast(msg);
 }
 async function invite() {
-  const text = `Add me on Fieldmark, the animal spotting app. I'm @${S.profile.username}.`;
+  const text = `Add me on Purrdex, the animal spotting app. I'm @${S.profile.username}.`;
   const url = location.origin + location.pathname;
-  try { if (navigator.share) { await navigator.share({ title: 'Fieldmark', text, url }); return; } } catch { return; }
+  try { if (navigator.share) { await navigator.share({ title: 'Purrdex', text, url }); return; } } catch { return; }
   try { await navigator.clipboard.writeText(text + ' ' + url); toast('Invite copied. Paste it to a friend.'); } catch { toast(url); }
 }
 async function openProfile(uid) {
@@ -1418,7 +1487,7 @@ async function openChat(uid) {
   const t = topScreen();
   if (t && t.type === 'chat') replaceTop({ type: 'chat', uid }); else push({ type: 'chat', uid });
   if (!S.prof[uid]) { await loadProfiles([uid]); render(); }
-  loadChat(uid);
+  loadChat(uid); loadReactions().then(render);
   markRead('messages', S.msgs, uid);
 }
 async function markRead(table, map, uid) {
@@ -1470,10 +1539,12 @@ async function setReaction(mid, e) {
   const r = { ...(S.reacts.get(mid) || {}) }, before = r[S.uid];
   if (before === e) delete r[S.uid]; else r[S.uid] = e;
   S.reacts.set(mid, r); render();
-  const q = before === e ? sb.from('message_reactions').delete().eq('message_id', mid).eq('user_id', S.uid)
-    : before ? sb.from('message_reactions').update({ emoji: e }).eq('message_id', mid).eq('user_id', S.uid)
-    : sb.from('message_reactions').insert({ message_id: mid, emoji: e });
-  const { error } = await q;
+  let { data, error } = await sb.rpc('set_reaction', { p_message: mid, p_emoji: before === e ? '' : e });
+  if (error && /set_reaction|function|schema cache/i.test(error.message || '')) { // database not updated yet: the older way
+    ({ error } = await (before === e ? sb.from('message_reactions').delete().eq('message_id', mid).eq('user_id', S.uid)
+      : before ? sb.from('message_reactions').update({ emoji: e }).eq('message_id', mid).eq('user_id', S.uid)
+      : sb.from('message_reactions').insert({ message_id: mid, emoji: e }))); data = 'ok'; }
+  if (!error && data !== 'ok') error = { message: String(data) };
   if (error) { const back = { ...(S.reacts.get(mid) || {}) }; if (before) back[S.uid] = before; else delete back[S.uid]; S.reacts.set(mid, back); toast("That reaction didn't save. Try again."); render(); }
 }
 function secretReacts(uid) {

@@ -89,11 +89,12 @@ footer.act{flex:none;padding:12px 16px max(12px, var(--bot));background:var(--pa
 .flip{position:relative;transition:transform .55s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
 .flip.on{transform:rotateY(180deg)}
 .face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.face.backf{position:absolute;inset:0;transform:rotateY(180deg);background:var(--night);border-radius:20px;padding:22px 20px;color:var(--paper);display:flex;flex-direction:column;gap:12px;overflow:auto}
+.face.backf{position:absolute;inset:0;transform:rotateY(180deg);background:var(--ccback,var(--night));border-radius:20px;padding:22px 20px;color:#F4F0E4;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .backf .kick{font-size:12px;font-weight:700;letter-spacing:.6px;text-align:center;color:#D9D3BE;text-transform:uppercase}
 .backf .date{font-size:20px;font-weight:800;text-transform:uppercase;line-height:1.2}
 .backf .place{display:flex;gap:10px;align-items:flex-start}
-.backf textarea{background:#45452D;border:1.5px solid #5A5A3B;color:var(--paper)}
+.backf textarea{background:var(--ccbox,#45452D);border:1.5px solid rgba(255,255,255,.12);color:#F4F0E4}
+.backf textarea::placeholder{color:rgba(244,240,228,.55)}
 .backf .lab{color:#E9E2D0}
 .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
 @media (prefers-reduced-motion:reduce){.flip{transition:none}}
@@ -193,8 +194,8 @@ header .tabic .dot{border-color:var(--bg)}
 .legal{text-align:center;margin:26px 0 4px}
 .quietdel{display:block;margin:22px auto 0;min-height:40px;padding:0 12px;font-size:13px;color:var(--red);text-decoration:underline;text-underline-offset:3px}
 .acct .quietdel{margin-top:4px}
-.backf .notebox{flex:1;display:flex;flex-direction:column;min-height:120px}
-.backf .notebox textarea{flex:1;resize:none}
+.backf .notebox{flex:none;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.backf .notebox textarea{height:104px;resize:none}
 .legal button{font-size:12px;color:var(--muted);text-decoration:underline;min-height:36px;position:relative}
 .pdot{position:absolute;right:-9px;top:10px;width:5px;height:5px;border-radius:3px;background:var(--muted)}
 .frow.req{align-items:center}
@@ -441,11 +442,28 @@ html.night .avgrid button[aria-pressed=true]{background:#CFCB98;color:#2E2E1E;bo
 .reveal.uncommon svg{stroke:#3A5A7E}
 @keyframes rvin{from{opacity:0}}
 @keyframes rvpop{from{transform:scale(.4);opacity:0}}
-.burst{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);pointer-events:none;animation:burst .9s ease-out forwards;z-index:3}
-.burst svg{fill:#F4F0E4;stroke:#F4F0E4;filter:drop-shadow(0 2px 8px rgba(0,0,0,.35))}
-.post .frame{position:relative}
-@keyframes burst{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
-@media (prefers-reduced-motion:reduce){.reveal,.reveal>span,.burst{animation:none}}
+.post .frame{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.post .frame img{-webkit-user-drag:none}
+/* the like moment */
+.pop{position:fixed;z-index:60;width:0;height:0;pointer-events:none}
+.pop .ic{position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(0);animation:popin .85s cubic-bezier(.2,1.5,.4,1) forwards}
+.pop .ic svg{display:block;fill:#E8604A;stroke:#FFF6F0;filter:drop-shadow(0 6px 14px rgba(120,30,10,.35))}
+.pop.super .ic svg{fill:#E9C64C;stroke:#FFF8DA;filter:drop-shadow(0 6px 16px rgba(160,120,10,.45))}
+.pop .ring{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(232,96,74,.55);transform:scale(.2);opacity:0;animation:ring .7s ease-out .05s forwards}
+.pop.super .ring{border-color:rgba(233,198,76,.7)}
+.pop.small .ring{width:56px;height:56px;margin:-28px 0 0 -28px;border-width:2px}
+.pop .sp{position:absolute;left:0;top:0;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#E9C64C;opacity:0;animation:spark .7s ease-out .1s forwards}
+.pop.small .sp{width:5px;height:5px;margin:-2.5px 0 0 -2.5px}
+.pop .sp:nth-child(2){--a:0deg}.pop .sp:nth-child(3){--a:45deg}.pop .sp:nth-child(4){--a:90deg}.pop .sp:nth-child(5){--a:135deg}
+.pop .sp:nth-child(6){--a:180deg}.pop .sp:nth-child(7){--a:225deg}.pop .sp:nth-child(8){--a:270deg}.pop .sp:nth-child(9){--a:315deg}
+.pop{--d:78px}.pop.small{--d:34px}
+@keyframes popin{0%{transform:translate(-50%,-50%) scale(0);opacity:0}35%{transform:translate(-50%,-50%) scale(1.18);opacity:1}55%{transform:translate(-50%,-50%) scale(.94)}70%{transform:translate(-50%,-50%) scale(1.04);opacity:1}100%{transform:translate(-50%,-62%) scale(1);opacity:0}}
+@keyframes ring{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+@keyframes spark{0%{transform:rotate(var(--a)) translateY(0) scale(1);opacity:1}100%{transform:rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.3);opacity:0}}
+.lk.bump{animation:bump .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.hap{position:fixed;left:-100px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.reveal,.reveal>span{animation:none}.pop .ring,.pop .sp{display:none}.pop .ic{animation:fade .8s forwards}@keyframes fade{0%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(-50%,-50%);opacity:0}}}
 .profbtns{display:grid;grid-template-columns:repeat(2,auto);gap:8px;align-self:flex-start}
 .topic{display:flex;align-items:center;gap:2px;flex:none}
 .idxhead .topic{align-self:center}
@@ -465,5 +483,14 @@ html.night .avgrid button[aria-pressed=true]{background:#CFCB98;color:#2E2E1E;bo
 .nrow .nbody .t .dot{position:static;border:0}
 .nrow .nthumb img{width:48px;height:48px;border-radius:10px;object-fit:cover;display:block}
 html.night .frame.rar-uncommon{--rarc:#9DBBDC}
-html.night .burst svg{fill:#F4F0E4}
 html.night .reveal>span{color:#2E2E1E}
+
+/* swipe between cards */
+.flipwrap.in-left{animation:inleft .28s ease-out}
+.flipwrap.in-right{animation:inright .28s ease-out}
+@keyframes inleft{from{transform:translateX(38px);opacity:.3}}
+@keyframes inright{from{transform:translateX(-38px);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.flipwrap.in-left,.flipwrap.in-right{animation:none}}
+.flipwrap{touch-action:pan-y}
+.tile .sq .xn{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:800;background:var(--moss);color:var(--paper);border-radius:9px;padding:1px 6px}
+.crow.rep{padding-left:18px}
