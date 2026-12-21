@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone so Fieldmark opens fast and can be installed.
 // Only this site's files are cached. Data, photos and map tiles always come from the network.
-const CACHE = 'fieldmark-v8';
+const CACHE = 'fieldmark-v9';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'data.js', 'icons.js', 'policy.js', 'manifest.webmanifest',
   'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css',
   'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-500-normal.woff2', 'fonts/jetbrains-mono-latin-700-normal.woff2', 'fonts/jetbrains-mono-latin-800-normal.woff2',

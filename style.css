@@ -367,7 +367,8 @@ header .tabic .dot{border-color:var(--bg)}
 
 /* sort */
 .secr{display:flex;align-items:center;gap:6px}
-.sortrow{display:flex;justify-content:flex-end;margin-top:-2px}
+.sortrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:-2px}
+.idxcount{font-size:14px}
 .sortchip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1.5px solid var(--line);border-radius:18px;background:var(--paper);font-size:13px;font-weight:600;color:var(--moss)}
 .sec .sortchip{color:var(--moss);font-size:13px}
 .sortlist{display:flex;flex-direction:column}
@@ -446,7 +447,8 @@ html.night .avgrid button[aria-pressed=true]{background:#CFCB98;color:#2E2E1E;bo
 @keyframes burst{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.reveal,.reveal>span,.burst{animation:none}}
 .profbtns{display:grid;grid-template-columns:repeat(2,auto);gap:8px;align-self:flex-start}
-.idxr{display:flex;align-items:center;gap:12px}
+.topic{display:flex;align-items:center;gap:2px;flex:none}
+.idxhead .topic{align-self:center}
 .editp{margin-top:8px;min-height:34px;padding:4px 14px;white-space:nowrap}
 .swatches.seven{grid-template-columns:repeat(7,minmax(0,1fr))}
 .swatches .plain{background:#CFCB98;color:#2E2E1E;box-shadow:inset 0 0 0 1.5px #44442A}

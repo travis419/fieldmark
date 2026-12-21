@@ -118,12 +118,23 @@ function photo(path) {
   urlQueue.add(path); clearTimeout(urlTimer); urlTimer = setTimeout(flushUrls, 30);
   return hit ? hit.url : BLANK;
 }
+// small copies (name_t.jpg) load fast in grids; older photos have none, so those fall back to the full photo
+const NO_THUMB = new Set();
+const thumbOf = path => path && /\.jpg$/.test(path) ? path.replace(/\.jpg$/, '_t.jpg') : null;
+function thumb(path) {
+  const t = thumbOf(path); if (!t || NO_THUMB.has(t)) return photo(path);
+  const hit = URLS.get(t); if (hit && hit.exp > Date.now() + 60000) return hit.url;
+  const full = URLS.get(path); photo(t); return full && full.exp > Date.now() + 60000 ? full.url : BLANK;
+}
 async function flushUrls() {
   const paths = [...urlQueue]; urlQueue = new Set();
   let got = false;
   for (let i = 0; i < paths.length; i += 100) {
     const { data } = await sb.storage.from('photos').createSignedUrls(paths.slice(i, i + 100), 6 * 3600);
-    for (const d of data || []) if (d.signedUrl && d.path) { URLS.set(d.path, { url: d.signedUrl, exp: Date.now() + 6 * 3600 * 1000 }); got = true; }
+    for (const d of data || []) {
+      if (d.signedUrl && d.path) { URLS.set(d.path, { url: d.signedUrl, exp: Date.now() + 6 * 3600 * 1000 }); got = true; }
+      else if (d.path && /_t\.jpg$/.test(d.path)) { NO_THUMB.add(d.path); got = true; }
+    }
   }
   if (got) render();
 }
@@ -263,7 +274,7 @@ function sheet() {
     const sp = species(mineList()), sel = S.top3Draft || [];
     return `<div class="scrim" data-act="closeSheet"><div class="sheet" role="dialog" aria-label="Pick your top 3">
       <h2>Pick your top 3</h2>
-      ${sp.length ? `<div class="pick">${sp.map(s => `<button data-act="t3toggle" data-id="${esc(s.id)}" aria-pressed="${sel.includes(s.id)}"><img src="${esc(photo(s.path))}" alt=""${fp(s)}>${esc(s.name)}</button>`).join('')}</div>` : `<p class="empty">Save a few animals first.</p>`}
+      ${sp.length ? `<div class="pick">${sp.map(s => `<button data-act="t3toggle" data-id="${esc(s.id)}" aria-pressed="${sel.includes(s.id)}"><img src="${esc(thumb(s.path))}" alt=""${fp(s)}>${esc(s.name)}</button>`).join('')}</div>` : `<p class="empty">Save a few animals first.</p>`}
       <button class="btn dark wide" data-act="t3save">Save top 3 (${sel.length}/3)</button></div></div>`;
   }
   return '';
@@ -336,6 +347,8 @@ function notifList() {
   return out.sort((a, b) => b.at - a.at).slice(0, 80);
 }
 const bellBtn = (ring) => `<button class="ib${ring ? ' ring' : ''}" data-act="notifs" aria-label="Notifications${notifNew() ? ', new' : ''}"><span class="tabic">${sv(I.bell, ring ? 22 : 24)}${notifNew() ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button>`;
+const msgBtn = () => { const u = unreadCount(); return `<button class="ib" data-act="messages" aria-label="Messages${u ? ', new messages' : ''}"><span class="tabic">${sv(I.msg, 24)}${u ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button>`; };
+const topIcons = () => `<span class="topic">${bellBtn()}${msgBtn()}</span>`;
 const notifNew = () => { const seen = notifSeen(); return notifList().some(n => n.at > seen); };
 function vNotifs(t) {
   const list = notifList(), seen = t.since ?? notifSeen();
@@ -347,7 +360,7 @@ function vNotifs(t) {
   <main>${list.length ? list.map(n => `<div class="nrow${n.at > seen ? ' new' : ''}">
       <button class="nav" data-act="profile" data-uid="${esc(n.who)}" aria-label="Open ${esc(nameOf(n.who))}">${avatarHtml(profOf(n.who), 44)}<span class="nk ${n.kind}" aria-hidden="true">${icon(n)}</span></button>
       <button class="nbody" ${n.s ? `data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(n.s.id)}"` : `data-act="profile" data-uid="${esc(n.who)}"`}><span><b>${esc(nameOf(n.who))}</b> ${text(n)}</span><span class="t">${ago(n.at)}${n.at > seen ? '<i class="dot" aria-label="New"></i>' : ''}</span></button>
-      ${n.s ? `<button class="nthumb" data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(n.s.id)}" aria-label="${esc(n.s.name)}"><img src="${esc(photo(n.s.path))}" alt="" loading="lazy"${fp(n.s)}></button>`
+      ${n.s ? `<button class="nthumb" data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(n.s.id)}" aria-label="${esc(n.s.name)}"><img src="${esc(thumb(n.s.path))}" alt="" loading="lazy"${fp(n.s)}></button>`
         : n.kind === 'request' && S.incoming.includes(n.who) ? `<button class="btn dark sm" data-act="accept" data-uid="${esc(n.who)}">Accept</button>` : ''}</div>`).join('')
     : `<div class="empty"><div>${doodle('bird', 64)}</div><p>Likes, comments and friend requests show up here.</p></div>`}</main>`;
 }
@@ -359,8 +372,7 @@ function vFeed() {
   const unread = unreadCount();
   return `<header class="top"><h1>Fieldmark</h1>
     <button class="ib" data-act="map" aria-label="Map">${sv(I.map, 24)}</button>
-    ${bellBtn()}
-    <button class="ib" data-act="messages" aria-label="Messages${unread ? ', new messages' : ''}"><span class="tabic">${sv(I.msg, 24)}${unread ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button></header>
+    ${topIcons()}</header>
   <main>${tip}${posts.length ? posts.map(p => `<article class="post">
       <div class="who">${avatarHtml(profOf(p.owner), 32)}<button data-act="profile" data-uid="${esc(p.owner)}">${esc(nameOf(p.owner))}</button><span class="t">${ago(p.createdAt)}</span></div>
       <button class="frame rar-${esc(p.rarity)}${cardCls(p.owner)}" style="${cardStyle(p.owner)}" data-act="card" data-uid="${esc(p.owner)}" data-id="${esc(p.id)}" aria-label="Open ${esc(p.name)}${p.rarity !== 'common' ? ', ' + RARITY[p.rarity] : ''}">
@@ -534,7 +546,7 @@ function cardGrid(uid, list) {
     g.sort((a, b) => b.createdAt - a.createdAt);
     const best = g.reduce((m, x) => rank[x.rarity] > rank[m.rarity] ? x : m, g[0]), cover = g[0], n = nums.get(k);
     const act = g.length > 1 ? `data-act="stack" data-uid="${esc(uid)}" data-key="${esc(k)}"` : `data-act="card" data-uid="${esc(uid)}" data-id="${esc(cover.id)}"`;
-    return `<button ${act} class="${cardCls(uid).trim()}" style="${cardStyle(uid)}" aria-label="#${pad(n)} ${esc(cover.name)}${g.length > 1 ? ', spotted ' + g.length + ' times' : ''}"><img src="${esc(photo(cover.path))}" alt="" loading="lazy"${fp(cover)}><span class="n">#${pad(n)}</span>${best.rarity !== 'common' ? `<span class="rdot ${best.rarity}" aria-hidden="true">${best.rarity === 'rare' ? '★' : '◆'}</span>` : ''}${g.length > 1 ? `<span class="xn">×${g.length}</span>` : ''}</button>`;
+    return `<button ${act} class="${cardCls(uid).trim()}" style="${cardStyle(uid)}" aria-label="#${pad(n)} ${esc(cover.name)}${g.length > 1 ? ', spotted ' + g.length + ' times' : ''}"><img src="${esc(thumb(cover.path))}" alt="" loading="lazy"${fp(cover)}><span class="n">#${pad(n)}</span>${best.rarity !== 'common' ? `<span class="rdot ${best.rarity}" aria-hidden="true">${best.rarity === 'rare' ? '★' : '◆'}</span>` : ''}${g.length > 1 ? `<span class="xn">×${g.length}</span>` : ''}</button>`;
   }).join('')}</div>`;
 }
 function vStack(t) {
@@ -543,13 +555,14 @@ function vStack(t) {
   return `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><h1>#${pad(n)} ${esc(name)}</h1></header>
   <main>${list.length ? `<p class="muted" style="margin:0 0 12px">Spotted ${list.length} time${list.length === 1 ? '' : 's'}${t.uid === S.uid ? '' : ' by ' + esc(nameOf(t.uid))}.</p>
     <div class="stackgrid">${list.map(s => { const c = S.likeCounts[s.id];
-      return `<button class="frame rar-${esc(s.rarity)}${cardCls(t.uid)}" style="${cardStyle(t.uid)}" data-act="card" data-uid="${esc(t.uid)}" data-id="${esc(s.id)}" aria-label="${esc(s.name)}, ${esc(shortDate(s.takenAt || s.createdAt))}"><img src="${esc(photo(s.path))}" alt="" loading="lazy"${fp(s)}>
+      return `<button class="frame rar-${esc(s.rarity)}${cardCls(t.uid)}" style="${cardStyle(t.uid)}" data-act="card" data-uid="${esc(t.uid)}" data-id="${esc(s.id)}" aria-label="${esc(s.name)}, ${esc(shortDate(s.takenAt || s.createdAt))}"><img src="${esc(thumb(s.path))}" alt="" loading="lazy"${fp(s)}>
         <div class="cap"><b>${esc(shortDate(s.takenAt || s.createdAt))} ${rarBadge(s)}</b><span class="capr">${likeIcons(c || { likes: s.likes, supers: s.supers }, true)}</span></div></button>`; }).join('')}</div>`
     : `<p class="empty">${S.loaded ? 'Nothing here.' : '<span class="dots">Loading</span>'}</p>`}</main>`;
 }
 
 // ----- likes and comments -----
 const likeIcons = (c, small) => `${c.likes ? `<span class="lk">${sv(I.heart, small ? 13 : 17, 2)}<b>${c.likes}</b></span>` : ''}${c.supers ? `<span class="lk sup">${sv(I.star, small ? 13 : 17, 2)}<b>${c.supers}</b></span>` : ''}`;
+const likedOnce = () => { try { return !!localStorage.getItem('fm-liked'); } catch { return false; } };
 function leftLine() { const l = S.left || { like: 0, super: 0 }; return `${l.like} like${l.like === 1 ? '' : 's'} and ${l.super} super like${l.super === 1 ? '' : 's'} left today`; }
 function likesBox(s, mine) {
   const c = S.likeCounts[s.id] || { likes: s.likes || 0, supers: s.supers || 0 };
@@ -564,7 +577,7 @@ function likesBox(s, mine) {
   return `<section class="likes">${counts}<span class="lbtns">
     <button class="btn line sm" data-act="like" data-id="${esc(s.id)}" ${left.like > 0 ? '' : 'disabled'}>${sv(I.heart, 18, 2)} Like <small>${left.like} left</small></button>
     <button class="btn line sm sup" data-act="like" data-id="${esc(s.id)}" data-super="1" ${left.super > 0 ? '' : 'disabled'}>${sv(I.star, 18, 2)} Super like <small>${left.super} left</small></button></span>
-    <span class="lhelp">Everyone gets 3 likes and 1 super like a day, so a super like is your favourite of the day. They come back at midnight. You can also double-tap a photo in the feed to like it.</span></section>`;
+    ${likedOnce() ? '' : `<span class="lhelp">Everyone gets 3 likes and 1 super like a day, so a super like is your favourite of the day. They come back at midnight. You can also double-tap a photo in the feed to like it.</span>`}</section>`;
 }
 function commentsBox(s, mine) {
   const list = S.comments.get(s.id) || [];
@@ -581,6 +594,7 @@ function commentRow(c, mine) {
     ${mine || c.author === S.uid ? `<button class="ib" data-act="delComment" data-id="${esc(c.id)}" aria-label="Delete comment">${sv(I.close, 18, 2)}</button>` : ''}</div>`;
 }
 async function giveLike(id, isSuper) {
+  try { localStorage.setItem('fm-liked', '1'); } catch {}
   const { data, error } = await sb.rpc('give_like', { sid: id, is_super: !!isSuper });
   if (error) { toast("That like didn't go through. Try again."); return; }
   const msg = { none_left: isSuper ? "You've used today's super like. It's back at midnight." : "You've used today's 3 likes. They're back at midnight.", already: 'You already liked this one.', own: "You can't like your own photo.", not_found: "You can only like friends' photos." }[data];
@@ -636,7 +650,7 @@ async function loadComments() {
 
 // ----- index -----
 function tile(item, s, code, hint) {
-  if (s) return `<button class="tile" data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(s.id)}"><span class="sq found${cardCls(S.uid)}" style="${cardStyle(S.uid)}"><img src="${esc(photo(s.path))}" alt="" loading="lazy"${fp(s)}><span class="n">${code}</span></span><b>${esc(item)}</b></button>`;
+  if (s) return `<button class="tile" data-act="card" data-uid="${esc(S.uid)}" data-id="${esc(s.id)}"><span class="sq found${cardCls(S.uid)}" style="${cardStyle(S.uid)}"><img src="${esc(thumb(s.path))}" alt="" loading="lazy"${fp(s)}><span class="n">${code}</span></span><b>${esc(item)}</b></button>`;
   if (hint === true) return `<div class="tile unseen"><span class="sq">?<span class="n">${code}</span></span><b>${esc(item)}</b><span class="nf">Not found yet</span></div>`;
   return `<div class="tile unseen"><span class="sq">?<span class="n">${code}</span></span>${esc(hint)}</div>`;
 }
@@ -668,10 +682,10 @@ function vIndex() {
   }
   const pct = ix.total ? Math.round(ix.found / ix.total * 100) : 0;
   return `<header class="top" style="flex-direction:column;align-items:stretch;gap:12px">
-    <div class="idxhead"><h1 style="font-size:26px">My index</h1><span class="idxr">${S.loaded ? `<span><b>${ix.found}</b> <span class="muted">/ ${ix.total} found</span></span>` : ''}${bellBtn(true)}</span></div>
+    <div class="idxhead"><h1 style="font-size:26px">My index</h1>${topIcons()}</div>
     <div class="bar" style="background:var(--soft)"><i style="width:${pct}%"></i></div>
     <label class="field" for="search">${sv(I.search, 18)}<input id="search" type="search" placeholder="Search animals or breeds" value="${esc(S.q)}" autocomplete="off"></label>
-    ${S.loaded && ix.found ? `<div class="sortrow">${sortChip()}</div>` : ''}</header>
+    ${S.loaded ? `<div class="sortrow"><span class="idxcount"><b>${ix.found}</b> <span class="muted">/ ${ix.total} found</span></span>${ix.found ? sortChip() : ''}</div>` : ''}</header>
   <main id="idxbody">${body}</main>`;
 }
 function vCat(t) {
@@ -695,18 +709,19 @@ function vProfile(t) {
   const uid = t.uid, mine = uid === S.uid, p = profOf(uid) || {}, list = listOf(uid);
   const sp = species(list), top = (p.top3 || []).map(id => list.find(s => s.id === id)).filter(Boolean);
   const locked = !mine && !isFriend(uid);
-  const head = t.type ? `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><span style="flex:1"></span></header>` : '';
+  const head = t.type ? `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><span style="flex:1"></span></header>`
+    : `<header class="top"><h1 style="font-size:26px">Me</h1><button class="ib" data-act="settings" aria-label="Settings">${sv(I.gear, 24)}</button>${topIcons()}</header>`;
   const pinned = list.some(s => s.lat != null);
   const secretNew = !mine && (S.secret.get(uid) || []).some(m => m.recipient === S.uid && !m.read_at);
-  return `${head}<main style="${t.type ? '' : 'padding-top:calc(16px + var(--top))'}">
+  return `${head}<main>
     <div class="prof"><div class="avwrap">${avatarHtml(p, 76)}${mine ? `<button class="pencil" data-act="avatar" aria-label="Edit profile">${sv(I.pencil, 15, 2, '#F4F0E4')}</button>` : ''}</div>
       <div class="meta"><div class="un">${esc(nameOf(uid))}</div><div class="muted" style="font-size:14px">${locked ? 'Not friends yet' : !S.loaded ? '&nbsp;' : `${sp.length} found${mine ? ' · ' + S.friends.length + ' friend' + (S.friends.length === 1 ? '' : 's') : ''}`}</div>
         ${mine ? `<button class="btn line sm editp" data-act="avatar">Edit profile</button>` : ''}</div>
-      ${mine ? `<span class="profbtns">${bellBtn(true)}<button class="ib ring" data-act="settings" aria-label="Settings">${sv(I.gear, 24)}</button><button class="ib ring" data-act="tab" data-tab="friends" aria-label="Add friends">${sv(I.addp, 24)}</button></span>` : friendButton(uid)}</div>
+      ${mine ? '' : friendButton(uid)}</div>
     ${locked ? `<div class="empty"><div>${doodle('frog', 64)}</div><p>Become friends to see ${esc(nameOf(uid))}'s animals.</p></div>` : `
     ${!mine && !top.length ? '' : `<div class="sec"><h2>${mine ? 'My top 3' : 'Top 3'}</h2>${mine ? `<button data-act="t3open">${top.length ? 'Edit' : 'Pick'}</button>` : ''}</div>
     <div class="top3">${[0, 1, 2].map(i => { const s = top[i];
-      return s ? `<button class="t3${cardCls(uid)}" style="${cardStyle(uid)}" data-act="card" data-uid="${esc(uid)}" data-id="${esc(s.id)}"><img src="${esc(photo(s.path))}" alt=""${fp(s)}><b>${esc(s.name)}</b></button>`
+      return s ? `<button class="t3${cardCls(uid)}" style="${cardStyle(uid)}" data-act="card" data-uid="${esc(uid)}" data-id="${esc(s.id)}"><img src="${esc(thumb(s.path))}" alt=""${fp(s)}><b>${esc(s.name)}</b></button>`
         : mine ? `<button class="t3 empty" data-act="t3open" aria-label="Pick a favourite"><span class="ph">+</span></button>` : ''; }).join('')}</div>`}
     <div class="sec"><h2>${mine ? 'My cards' : 'Cards'}</h2><span class="secr">${list.length > 1 ? sortChip() : ''}${pinned ? `<button data-act="mapOf" data-uid="${esc(uid)}">${sv(I.map, 16)} Map</button>` : ''}</span></div>
     ${!S.loaded ? `<p class="empty"><span class="dots">Loading</span></p>` : list.length ? cardGrid(uid, list)
@@ -765,12 +780,11 @@ function vFriends() {
     return `<div class="frow"><button data-act="profile" data-uid="${esc(f)}" aria-label="Open ${esc(nameOf(f))}">${avatarHtml(p, 56)}</button>
       <div class="body"><button data-act="profile" data-uid="${esc(f)}" style="text-align:left"><div class="un">${esc(nameOf(f))}</div>
         <div class="sub">${sp.length} found${last[0] ? ' · Just found: ' + esc(last[0].name) : ''}</div></button>
-        ${last.length ? `<div class="thumbs">${last.slice(0, 3).map(s => `<button data-act="card" data-uid="${esc(f)}" data-id="${esc(s.id)}" aria-label="${esc(s.name)}"><img src="${esc(photo(s.path))}" alt="" loading="lazy"${fp(s)}></button>`).join('')}<button class="more" data-act="profile" data-uid="${esc(f)}">See all</button></div>` : ''}</div>
+        ${last.length ? `<div class="thumbs">${last.slice(0, 3).map(s => `<button data-act="card" data-uid="${esc(f)}" data-id="${esc(s.id)}" aria-label="${esc(s.name)}"><img src="${esc(thumb(s.path))}" alt="" loading="lazy"${fp(s)}></button>`).join('')}<button class="more" data-act="profile" data-uid="${esc(f)}">See all</button></div>` : ''}</div>
       <button class="ib ring" data-act="chat" data-uid="${esc(f)}" aria-label="Message ${esc(nameOf(f))}">${sv(I.msg, 22)}</button></div>`; }).join('');
   const waiting = S.outgoing.map(f => `<div class="frow req"><span>${avatarHtml(S.prof[f], 40)}</span><div class="body"><div class="un">${esc(nameOf(f))}</div><div class="sub">Request sent</div></div><button class="btn line sm" data-act="cancelReq" data-uid="${esc(f)}">Cancel</button></div>`).join('');
   const unread = unreadCount();
-  return `<header class="top"><h1 style="font-size:26px">Friends</h1>${bellBtn(true)}<button class="ib ring" data-act="invite" aria-label="Invite a friend">${sv(I.share, 22)}</button>
-    <button class="ib ring" data-act="messages" aria-label="Messages${unread ? ', new messages' : ''}"><span class="tabic">${sv(I.msg, 22)}${unread ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button></header>
+  return `<header class="top"><h1 style="font-size:26px">Friends</h1><button class="ib" data-act="invite" aria-label="Invite a friend">${sv(I.share, 22)}</button>${topIcons()}</header>
   <main>
     <div class="addrow"><label class="field" for="adduser"><span class="muted">@</span><input id="adduser" placeholder="Add by username" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></label><button class="btn dark" data-act="addFriend">Add</button></div>
     ${S.addErr ? `<p class="err">${esc(S.addErr)}</p>` : ''}
@@ -881,7 +895,7 @@ const mapKey = t => (t.uid || '') + ':' + S.mapFilter + ':' + (t.focus || '');
 // Pins are only redrawn when the set of sightings changes, so an open popup stays open while photos load.
 function drawPins(t, first) {
   const pins = mapPins(t), sig = pins.map(s => s.id).join(',');
-  if (!first && sig === MAP._sig) { for (const s of pins) { const m = MAP._mk[s.id], img = m && m.getElement() && m.getElement().querySelector('img'); const src = photo(s.path); if (img && img.getAttribute('src') !== src) img.src = src; } return pins; }
+  if (!first && sig === MAP._sig) { for (const s of pins) { const m = MAP._mk[s.id], img = m && m.getElement() && m.getElement().querySelector('img'); const src = thumb(s.path); if (img && img.getAttribute('src') !== src) img.src = src; } return pins; }
   MAP._sig = sig; MAP._mk = {}; MAP._pins.clearLayers();
   // friends' pins are rounded to a grid, so several can land on one point: fan them out in a small circle
   const spot = new Map(); for (const s of pins) { const k = s.lat.toFixed(4) + ',' + s.lng.toFixed(4); const a = spot.get(k) || []; a.push(s.id); spot.set(k, a); }
@@ -889,7 +903,7 @@ function drawPins(t, first) {
     const same = spot.get(s.lat.toFixed(4) + ',' + s.lng.toFixed(4)), n = same.length, i = same.indexOf(s.id);
     const r = n > 1 ? Math.min(40, 20 + n * 3) : 0, ang = n > 1 ? (2 * Math.PI * i) / n - Math.PI / 2 : 0, dx = Math.round(r * Math.cos(ang)), dy = Math.round(r * Math.sin(ang));
     const c = colorOf((profOf(s.owner) || {}).card_color, 'moss');
-    const icon = L.divIcon({ className: 'pin', html: `<span class="pinimg" style="border-color:${c.key === 'almond' ? '#B3A887' : c.bg}"><img src="${esc(photo(s.path))}" alt=""${fp(s)}></span>`, iconSize: [46, 54], iconAnchor: [23 - dx, 54 - dy], popupAnchor: [dx, -50 + dy] });
+    const icon = L.divIcon({ className: 'pin', html: `<span class="pinimg" style="border-color:${c.key === 'almond' ? '#B3A887' : c.bg}"><img src="${esc(thumb(s.path))}" alt=""${fp(s)}></span>`, iconSize: [46, 54], iconAnchor: [23 - dx, 54 - dy], popupAnchor: [dx, -50 + dy] });
     const m = L.marker([s.lat, s.lng], { icon, title: s.name, keyboard: true, alt: s.name }).addTo(MAP._pins); MAP._mk[s.id] = m;
     const box = document.createElement('div'); box.className = 'pop';
     box.innerHTML = `<b>${esc(s.name)}</b><span>${esc(nameOf(s.owner))} · ${esc(shortDate(s.takenAt || s.createdAt))}</span>${s.place ? `<span>${esc(s.place)}</span>` : ''}<button type="button">Open card</button>`;
@@ -1259,6 +1273,7 @@ async function startCapture(file, fromCamera) {
     c.exif = readExif(await file.slice(0, 256 * 1024).arrayBuffer());
     c.big = await shrink(file, 1600, .85);
     c.small = await shrink(file, 1024, .8);
+    c.thumb = await shrink(file, 480, .76).catch(() => null);
     c.preview = URL.createObjectURL(c.big);
   } catch { toast("That photo couldn't be opened. Try another."); S.cap = null; pop(); return; }
   if (c.exif.lat != null) { c.loc = { lat: c.exif.lat, lng: c.exif.lng }; placeName(c); }
@@ -1281,6 +1296,7 @@ async function saveCap() {
     const path = `${S.uid}/${uuid()}.jpg`;
     const up = await sb.storage.from('photos').upload(path, c.big, { contentType: 'image/jpeg', cacheControl: '31536000' });
     if (up.error) throw up.error;
+    if (c.thumb) { sb.storage.from('photos').upload(thumbOf(path), c.thumb, { contentType: 'image/jpeg', cacheControl: '31536000' }).catch(() => {}); URLS.set(thumbOf(path), { url: c.preview, exp: Date.now() + 3600 * 1000 }); }
     const r = c.id, now = new Date();
     const row = { name: r.name, scientific: r.scientific || null, cat: r.category, match: r.match, origin: r.origin || null, fact: r.fact || null,
       photo_path: path, place: c.place.slice(0, 80) || null, taken_at: new Date((c.exif && c.exif.taken) || now).toISOString(),
@@ -1309,7 +1325,7 @@ async function delSighting(id) {
   const s = S.all.find(x => x.id === id); if (!s) return;
   const { error } = await sb.from('sightings').delete().eq('id', id);
   if (error) { toast("That didn't delete. Try again."); return; }
-  sb.storage.from('photos').remove([s.path]);
+  sb.storage.from('photos').remove([s.path, thumbOf(s.path)].filter(Boolean));
   S.all = S.all.filter(x => x.id !== id);
   if (S.profile && (S.profile.top3 || []).includes(id)) saveProfile({ top3: S.profile.top3.filter(x => x !== id) }).catch(() => {});
   S.delArm = null; pop(); toast('Deleted ' + s.name);
