@@ -69,7 +69,7 @@ function policyHtml(cfg) {
 <p>We only use your information for these purposes, or for a related purpose you would reasonably expect, unless you agree otherwise or the law requires or allows it.</p>
 
 <h2>5. Animal identification</h2>
-<p>When you take or choose a photo, Fieldmark sends a smaller copy of it to our server, which passes it to Anthropic's Claude API to identify the animal. If you type the animal's name instead, the text you type is sent instead of the photo. Your email address, username and location are not sent with it.</p>
+<p>When you take or choose a photo, Fieldmark sends a smaller copy of it to our server, which passes it to Anthropic's Claude API to identify the animal. If you type the animal's name, that text is sent along with the photo. The answer also says where the animal sits in the photo, so your card can be cropped around it. Your email address, username and location are not sent with it.</p>
 <p>Anthropic is based in the United States. Under Anthropic's commercial terms, data sent through its API isn't used to train its models by default, and Anthropic keeps API data for a limited time for safety and legal reasons. You can read Anthropic's privacy policy on its website.</p>
 <p>The identification is a best guess made by an AI model. It can be wrong. You can always correct the animal's name before you save. Please don't rely on Fieldmark to decide whether an animal is safe to approach or handle.</p>
 
