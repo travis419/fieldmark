@@ -113,6 +113,7 @@ const isFriend = uid => S.friends.includes(uid);
 const URLS = new Map(); let urlQueue = new Set(), urlTimer = null;
 function photo(path) {
   if (!path) return BLANK;
+  if (/^demo\/[a-z0-9-]+\.jpg$/.test(path)) return path; // illustrations that ship with the app
   const hit = URLS.get(path);
   if (hit && hit.exp > Date.now() + 60000) return hit.url;
   urlQueue.add(path); clearTimeout(urlTimer); urlTimer = setTimeout(flushUrls, 30);
@@ -122,7 +123,7 @@ function photo(path) {
 const NO_THUMB = new Set();
 const thumbOf = path => path && /\.jpg$/.test(path) ? path.replace(/\.jpg$/, '_t.jpg') : null;
 function thumb(path) {
-  const t = thumbOf(path); if (!t || NO_THUMB.has(t)) return photo(path);
+  const t = thumbOf(path); if (!t || NO_THUMB.has(t) || /^demo\//.test(path)) return photo(path);
   const hit = URLS.get(t); if (hit && hit.exp > Date.now() + 60000) return hit.url;
   const full = URLS.get(path); photo(t); return full && full.exp > Date.now() + 60000 ? full.url : BLANK;
 }
@@ -255,18 +256,19 @@ function view() {
   if (!S.profile) return vOnboard();
   const top = topScreen();
   let body;
-  if (top) body = ({ password: vNewPass, stack: vStack, capture: vCapture, card: vCard, profile: vProfile, notifs: vNotifs, settings: vSettings, cat: vCat, avatar: vAvatar, messages: vInbox, chat: vChat, map: vMap, policy: vPolicy, secret: vSecret })[top.type](top);
+  if (top) body = (({ password: vNewPass, stack: vStack, capture: vCapture, card: vCard, profile: vProfile, notifs: vNotifs, settings: vSettings, cat: vCat, avatar: vAvatar, messages: vInbox, chat: vChat, map: vMap, policy: vPolicy, secret: vSecret })[top.type] || (window.PD_EXT && PD_EXT.views[top.type]) || (() => '<main></main>'))(top);
   else body = ({ feed: vFeed, index: vIndex, friends: vFriends, me: () => vProfile({ uid: S.uid }) })[S.tab]() + nav();
   return body + sheet();
 }
 
 function nav() {
-  const badge = S.incoming.length || unreadCount() ? '<i class="dot" aria-hidden="true"></i>' : '';
+  const badge = S.incoming.length || unreadCount() || (window.PD_EXT && PD_EXT.waiting()) ? '<i class="dot" aria-hidden="true"></i>' : '';
   const t = (k, icon, label, extra = '') => `<a href="#${k}" class="${S.tab === k ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><span class="tabic">${sv(I[icon], 26, S.tab === k ? 2 : 1.7)}${extra}</span>${label}</a>`;
   return `<nav class="tabs" aria-label="Main">${t('feed', 'leaf', 'Feed')}${t('index', 'paw', 'Index')}<button class="camb" data-act="camera" aria-label="Add an animal">${sv(I.cam, 28, 2, '#F4F0E4')}</button>${t('friends', 'birds', 'Friends', badge)}${t('me', 'sprout', 'Me')}</nav>`;
 }
 
 function sheet() {
+  if (window.PD_EXT && PD_EXT.sheet) { const x = PD_EXT.sheet(); if (x) return x; }
   if (S.sheet === 'camera') return `<div class="scrim" data-act="closeSheet"><div class="sheet" role="dialog" aria-label="Add an animal">
     <h2>Add an animal</h2>
     <label for="camIn" class="btn brown wide">${sv(I.cam, 22, 2)}Take a photo</label>
@@ -525,6 +527,7 @@ function openFrom(open) {
   const [kind, a, b] = String(open || '').split(':');
   if (kind === 'chat' && a && isFriend(a)) openChat(a);
   else if (kind === 'card' && a && b) push({ type: 'card', uid: a, id: b });
+  else if (kind === 'duel' && a && window.PD_EXT) PD_EXT.open(a);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open && S.uid) openFrom(e.data.open); });
 
@@ -743,13 +746,13 @@ function vProfile(t) {
     <div class="prof"><div class="avwrap">${avatarHtml(p, 76)}${mine ? `<button class="pencil" data-act="avatar" aria-label="Edit profile">${sv(I.pencil, 15, 2, '#F4F0E4')}</button>` : ''}</div>
       <div class="meta"><div class="un">${esc(nameOf(uid))}</div><div class="muted" style="font-size:14px">${locked ? 'Not friends yet' : !S.loaded ? '&nbsp;' : `${sp.length} found${mine ? ' · ' + S.friends.length + ' friend' + (S.friends.length === 1 ? '' : 's') : ''}`}</div>
         ${mine ? `<button class="btn line sm editp" data-act="avatar">Edit profile</button>` : ''}</div>
-      ${mine ? '' : friendButton(uid)}</div>
+      ${mine ? '' : (isFriend(uid) && window.PD_EXT ? PD_EXT.profileBtn(uid) : '') + friendButton(uid)}</div>
     ${locked ? `<div class="empty"><div>${doodle('frog', 64)}</div><p>Become friends to see ${esc(nameOf(uid))}'s animals.</p></div>` : `
     ${!mine && !top.length ? '' : `<div class="sec"><h2>${mine ? 'My top 3' : 'Top 3'}</h2>${mine ? `<button data-act="t3open">${top.length ? 'Edit' : 'Pick'}</button>` : ''}</div>
     <div class="top3">${[0, 1, 2].map(i => { const s = top[i];
       return s ? `<button class="t3${cardCls(uid)}" style="${cardStyle(uid)}" data-act="card" data-uid="${esc(uid)}" data-id="${esc(s.id)}"><img src="${esc(thumb(s.path))}" alt=""${fp(s)}><b>${esc(s.name)}</b></button>`
         : mine ? `<button class="t3 empty" data-act="t3open" aria-label="Pick a favourite"><span class="ph">+</span></button>` : ''; }).join('')}</div>`}
-    <div class="sec"><h2>${mine ? 'My cards' : 'Cards'}</h2><span class="secr">${list.length > 1 ? sortChip() : ''}${pinned ? `<button data-act="mapOf" data-uid="${esc(uid)}">${sv(I.map, 16)} Map</button>` : ''}</span></div>
+    <div class="sec"><h2>${mine ? 'My cards' : 'Cards'}</h2><span class="secr">${list.length > 1 ? sortChip() : ''}${pinned ? `<button class="ib" data-act="mapOf" data-uid="${esc(uid)}" aria-label="Map">${sv(I.map, 20)}</button>` : ''}</span></div>
     ${!S.loaded ? `<p class="empty"><span class="dots">Loading</span></p>` : list.length ? cardGrid(uid, list)
       : `<p class="empty">${mine ? 'Your cards show up here once you save an animal.' : 'No cards yet.'}</p>`}
     ${!mine && isFriend(uid) ? `<button class="quietdel" data-act="unfriend" data-uid="${esc(uid)}">${S.delArm === 'f' + uid ? 'Tap again to remove' : 'Remove friend'}</button>` : ''}`}
@@ -817,6 +820,7 @@ function vFriends() {
   <main>
     <div class="addrow"><label class="field" for="adduser"><span class="muted">@</span><input id="adduser" placeholder="Add by username" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></label><button class="btn dark" data-act="addFriend">Add</button></div>
     ${S.addErr ? `<p class="err">${esc(S.addErr)}</p>` : ''}
+    ${window.PD_EXT ? PD_EXT.friendsBar() : ''}
     ${reqs ? `<div class="sec"><h2>Requests</h2></div>${reqs}` : ''}
     ${rows ? (reqs ? '<div class="sec"><h2>Friends</h2></div>' : '') + rows : (reqs ? '' : `<div class="empty"><div>${doodle('frog', 64)}</div><p>Add friends by their username to see what they've found and message them.</p><button class="btn line" data-act="invite">${sv(I.share, 20)}Invite a friend</button></div>`)}
     ${waiting ? `<div class="sec"><h2>Waiting</h2></div>${waiting}` : ''}
@@ -1019,7 +1023,7 @@ app.addEventListener('click', e => {
   if (a === 'closeSheet') { if (e.target === el || el.tagName === 'BUTTON') { S.sheet = null; render(); } return; }
   if (el.tagName === 'A') e.preventDefault();
   const d = el.dataset;
-  ({
+  (({
     camera: () => { S.sheet = 'camera'; render(); },
     tab: () => go(d.tab),
     pop: () => pop(),
@@ -1095,7 +1099,7 @@ app.addEventListener('click', e => {
     authMode: () => { S.auth = { ...S.auth, mode: d.mode, err: '', info: '', email: $('#au-email')?.value || S.auth.email }; render(true); },
     signOut: () => signOut(),
     deleteAccount: () => deleteAccount()
-  })[a]?.();
+  })[a] || (window.PD_EXT && PD_EXT.acts[a] && (() => PD_EXT.acts[a](d, el, e))))?.();
 });
 app.addEventListener('click', e => { const t = e.target.closest('a[data-tab]'); if (t) { e.preventDefault(); go(t.dataset.tab); } });
 let lastSent = { key: '', at: 0 };
@@ -1806,7 +1810,7 @@ function listen() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !S.uid || !S.profile) return;
-  loadAll(); const t = topScreen(); if (t && t.type === 'secret' && SEC.state === 'ready') loadSecret(t.uid);
+  loadAll(); if (window.PD_EXT) PD_EXT.refresh(); const t = topScreen(); if (t && t.type === 'secret' && SEC.state === 'ready') loadSecret(t.uid);
 });
 
 // ---------- boot ----------
@@ -1823,11 +1827,13 @@ async function startSession(session) {
   loadMyKey().catch(() => {});
   if (S.profile) await loadAll();
   listen();
+  if (window.PD_EXT) PD_EXT.start();
   pushCheck();
   const open = new URLSearchParams(location.search).get('open');
   if (open) { history.replaceState(history.state, '', location.pathname + location.hash); openFrom(open); }
 }
 function endSession() {
+  if (window.PD_EXT) PD_EXT.stop();
   started = null; if (chan) { sb.removeChannel(chan); chan = null; }
   Object.assign(S, { uid: null, profile: null, profileLoaded: false, prof: {}, all: [], loaded: false, notes: {}, friends: [], incoming: [], outgoing: [], msgs: new Map(), secret: new Map(), reacts: new Map(), reactFor: null, burn: null, likeCounts: {}, myLikes: new Map(), likesOn: new Map(), left: null, comments: new Map(), spots: new Map(), push: null, stack: [], tab: 'feed', cap: null, sheet: null }); clearStack();
   Object.assign(SEC, { state: 'idle', priv: null, pub: null, kid: null, keys: new Map(), plain: new Map(), code: {} });
@@ -1854,6 +1860,9 @@ if (window.visualViewport) {
   };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
 }
+// shared with duel.js (the card battle), which adds its own screens through window.PD_EXT
+window.PD = { S, sb, $, esc, sv, I, doodle, render, push, pop, replaceTop, topScreen, go, toast, thumb, photo, fp, nameOf, profOf, avatarHtml,
+  species, mineList, listOf, isFriend, notify, holdRenders, haptic, loadProfiles, low, pad, numbers, cardStyle, cardCls, RARITY, CAT };
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 boot();
 }

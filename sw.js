@@ -1,7 +1,7 @@
 // Keeps the app's own files on the phone so Purrdex opens fast and can be installed.
 // Only this site's files are cached. Data, photos and map tiles always come from the network.
-const CACHE = 'fieldmark-v12';
-const FILES = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'data.js', 'icons.js', 'policy.js', 'manifest.webmanifest',
+const CACHE = 'fieldmark-v15';
+const FILES = ['./', 'index.html', 'style.css', 'config.js', 'app.js', 'data.js', 'duel.js', 'duel-data.js', 'duel.css', 'icons.js', 'policy.js', 'manifest.webmanifest',
   'vendor/supabase.js', 'vendor/leaflet.js', 'vendor/leaflet.css',
   'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-500-normal.woff2', 'fonts/jetbrains-mono-latin-700-normal.woff2', 'fonts/jetbrains-mono-latin-800-normal.woff2',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];

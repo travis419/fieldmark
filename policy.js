@@ -36,6 +36,7 @@ function policyHtml(cfg) {
 <li><b>Notes.</b> Anything you write in the "My note" box on a sighting.</li>
 <li><b>Friends.</b> Friend requests you send and receive, and who you are friends with.</li>
 <li><b>Likes and comments.</b> The likes, super likes and comments you give on friends' sightings, and when.</li>
+<li><b>Duels.</b> When you play a card duel with a friend: the three sightings you pick for it, each move you make, the result of each round, the winner and the points.</li>
 <li><b>Messages.</b> The text, photos and stickers you send to friends, when they were sent and whether they've been read.</li>
 <li><b>End-to-end encrypted messages.</b> For these, we only store an encrypted copy that we can't read, plus who sent it, who received it, when, whether it's been read, and a short code that identifies which device key was used. Emoji reactions in these chats are encrypted the same way.</li>
 <li><b>Things you tell us directly.</b> If you email us, we keep the email and our reply.</li>
@@ -81,6 +82,7 @@ function policyHtml(cfg) {
 <li><b>Your friends</b>, meaning people whose friend request you accepted or who accepted yours, can see your sightings: the photos, animal names, descriptions, dates and times, place names and a rough map location (see section 7). They can also see your favourite three sightings, how many animals you've found, and how many likes and super likes each sighting has.</li>
 <li><b>Likes.</b> The person whose sighting you like can see that you liked it. Other friends only see the number of likes.</li>
 <li><b>Comments</b> are private. A comment can only be seen by the person who wrote it and the person whose sighting it's on. The owner of a sighting can delete comments on it.</li>
+<li><b>Duels</b> can be seen by you and the friend you're playing. The move you pick in a round stays hidden from them until they've picked theirs too.</li>
 <li><b>Only you</b> can see your notes on sightings and your email address.</li>
 <li><b>Messages</b> can be read by you and the friend you're messaging. Photos sent in messages can only be opened by the two of you.</li>
 <li><b>End-to-end encrypted messages</b> can only be read on the phones of the two people in the chat. We can see that a message was sent, by whom, to whom and when, but not what it says.</li>
