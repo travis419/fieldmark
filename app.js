@@ -39,6 +39,7 @@ const I = {
   locate: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/>',
   sort: '<path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"/>',
   bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.6 2H4.9z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 5.5V4"/>',
+  more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
   heart: '<path d="M12 20s-7-4.4-7-9.6C5 7.6 7 6 9.1 6c1.3 0 2.3.6 2.9 1.6.6-1 1.6-1.6 2.9-1.6C17 6 19 7.6 19 10.4 19 15.6 12 20 12 20z"/>',
   star: '<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
@@ -81,7 +82,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const toS = r => ({ id: r.id, owner: r.user_id, name: r.name, scientific: r.scientific || '', cat: r.cat, match: r.match || '', origin: r.origin || '', fact: r.fact || '',
   path: r.photo_path, place: r.place || '', lat: r.lat, lng: r.lng, takenAt: Date.parse(r.taken_at), createdAt: Date.parse(r.created_at),
   fx: typeof r.focus_x === 'number' ? r.focus_x : null, fy: typeof r.focus_y === 'number' ? r.focus_y : null,
-  rarity: ['uncommon', 'rare'].includes(r.rarity) ? r.rarity : 'common', likes: r.like_count || 0, supers: r.super_count || 0, counted: typeof r.like_count === 'number' });
+  rarity: ['uncommon', 'rare'].includes(r.rarity) ? r.rarity : 'common', likes: r.like_count || 0, supers: r.super_count || 0, nickname: r.nickname || '', counted: typeof r.like_count === 'number' });
 const RARITY = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare' };
 // Travis's palette. fg is the text colour that stays readable on each one; sub is for small text.
 const COLORS = {
@@ -256,7 +257,7 @@ function view() {
   if (!S.profile) return vOnboard();
   const top = topScreen();
   let body;
-  if (top) body = (({ password: vNewPass, stack: vStack, capture: vCapture, card: vCard, profile: vProfile, notifs: vNotifs, settings: vSettings, cat: vCat, avatar: vAvatar, messages: vInbox, chat: vChat, map: vMap, policy: vPolicy, secret: vSecret })[top.type] || (window.PD_EXT && PD_EXT.views[top.type]) || (() => '<main></main>'))(top);
+  if (top) body = (({ password: vNewPass, stack: vStack, capture: vCapture, card: vCard, profile: vProfile, notifs: vNotifs, settings: vSettings, help: vHelp, cat: vCat, avatar: vAvatar, messages: vInbox, chat: vChat, map: vMap, policy: vPolicy, secret: vSecret })[top.type] || (window.PD_EXT && PD_EXT.views[top.type]) || (() => '<main></main>'))(top);
   else body = ({ feed: vFeed, index: vIndex, friends: vFriends, me: () => vProfile({ uid: S.uid }) })[S.tab]() + nav();
   return body + sheet();
 }
@@ -269,6 +270,16 @@ function nav() {
 
 function sheet() {
   if (window.PD_EXT && PD_EXT.sheet) { const x = PD_EXT.sheet(); if (x) return x; }
+  if (S.sheet === 'cardmenu' && S.menuFor) { const c = S.all.find(x => x.id === S.menuFor); if (c) { const ck = (CAT[c.cat] || CAT.other).key, armed = S.delArm === c.id;
+    return `<div class="scrim" data-act="closeSheet"><div class="sheet menu" role="dialog" aria-label="Card options">
+      <button class="mrow" data-act="nickOpen">${sv(I.pencil, 20, 2)}${c.nickname ? 'Change nickname' : 'Add a nickname'}</button>
+      <button class="mrow" data-act="cat" data-key="${esc(ck)}">${sv(I.paw, 20, 1.8)}See in my index</button>
+      <button class="mrow danger" data-act="delete" data-id="${esc(c.id)}">${sv(I.close, 20, 2)}${armed ? 'Tap again to delete this card' : 'Delete card'}</button>
+      <button class="btn ghost wide" data-act="closeSheet">Cancel</button></div></div>`; } }
+  if (S.sheet === 'nick' && S.menuFor) { const c = S.all.find(x => x.id === S.menuFor); if (c) return `<div class="scrim" data-act="closeSheet"><div class="sheet" role="dialog" aria-label="Nickname">
+      <h2>Nickname</h2><p class="muted" style="margin:0">Know this ${esc(c.name.toLowerCase())}'s name? Friends will see it on the card.</p>
+      <div class="field"><input id="nickIn" maxlength="30" placeholder="e.g. Bluey" value="${esc(c.nickname || '')}" autocomplete="off"></div>
+      <div class="row2">${c.nickname ? '<button class="btn line" data-act="nickClear">Remove</button>' : '<button class="btn line" data-act="closeSheet">Cancel</button>'}<button class="btn dark" data-act="nickSave">Save</button></div></div></div>`; }
   if (S.sheet === 'camera') return `<div class="scrim" data-act="closeSheet"><div class="sheet" role="dialog" aria-label="Add an animal">
     <h2>Add an animal</h2>
     <label for="camIn" class="btn brown wide">${sv(I.cam, 22, 2)}Take a photo</label>
@@ -351,6 +362,9 @@ function allPosts(filter = 'all') {
 const seenKey = () => 'fm-seen-' + S.uid;
 function notifSeen() { if (S.notifSeen == null) { try { S.notifSeen = +localStorage.getItem(seenKey()) || 0; } catch { S.notifSeen = 0; } } return S.notifSeen; }
 function markNotifsSeen() { const now = Date.now(); if (notifSeen() >= now - 1000) return; S.notifSeen = now; try { localStorage.setItem(seenKey(), String(now)); } catch {} }
+const nKey = n => [n.kind, n.who, n.s ? n.s.id : '', n.at].join(':');
+function hiddenNotifs() { if (!S.nHidden) { try { S.nHidden = new Set(JSON.parse(localStorage.getItem('fm-nhide-' + S.uid) || '[]')); } catch { S.nHidden = new Set(); } } return S.nHidden; }
+function hideNotif(k) { const h = hiddenNotifs(); h.add(k); try { localStorage.setItem('fm-nhide-' + S.uid, JSON.stringify([...h].slice(-500))); } catch {} S.nOpen = null; render(); }
 function notifList() {
   const out = [], mine = new Map(mineList().map(x => [x.id, x]));
   for (const [sid, list] of S.likesOn) { const c = mine.get(sid); if (!c) continue;
@@ -362,7 +376,8 @@ function notifList() {
     if (f.status === 'pending' && f.addressee === S.uid) out.push({ at: Date.parse(f.created_at) || 0, who: f.requester, kind: 'request' });
     if (f.status === 'accepted' && f.requester === S.uid && f.accepted_at) out.push({ at: Date.parse(f.accepted_at) || 0, who: f.addressee, kind: 'accepted' });
   }
-  return out.sort((a, b) => b.at - a.at).slice(0, 80);
+  const hid = hiddenNotifs();
+  return out.filter(n => !hid.has(nKey(n))).sort((a, b) => b.at - a.at).slice(0, 80);
 }
 const bellBtn = (ring) => `<button class="ib${ring ? ' ring' : ''}" data-act="notifs" aria-label="Notifications${notifNew() ? ', new' : ''}"><span class="tabic">${sv(I.bell, ring ? 22 : 24)}${notifNew() ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button>`;
 const msgBtn = () => { const u = unreadCount(); return `<button class="ib" data-act="messages" aria-label="Messages${u ? ', new messages' : ''}"><span class="tabic">${sv(I.msg, 24)}${u ? '<i class="dot" aria-hidden="true"></i>' : ''}</span></button>`; };
@@ -376,11 +391,12 @@ function vNotifs(t) {
     : n.kind === 'request' ? 'wants to be friends' : 'accepted your friend request';
   const icon = n => n.kind === 'super' ? sv(I.star, 15, 2) : n.kind === 'like' ? sv(I.heart, 15, 2) : n.kind === 'comment' || n.kind === 'reply' ? sv(I.msg, 15, 2) : sv(I.addp, 15, 2);
   return `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><h1>Notifications</h1></header>
-  <main>${list.length ? list.map(n => `<div class="nrow${n.at > seen ? ' new' : ''}">
+  <main>${list.length ? list.map(n => { const k = nKey(n), open = S.nOpen && S.nOpen.k === k ? ' open-' + S.nOpen.dir : '';
+    return `<div class="nwrap${open}" data-nk="${esc(k)}"><button class="ndel" data-act="nDel" data-k="${esc(k)}" aria-label="Delete notification" ${open ? '' : 'tabindex="-1"'}>${sv(I.close, 20, 2.2)}</button><div class="nrow${n.at > seen ? ' new' : ''}">
       <button class="nav" data-act="profile" data-uid="${esc(n.who)}" aria-label="Open ${esc(nameOf(n.who))}">${avatarHtml(profOf(n.who), 44)}<span class="nk ${n.kind}" aria-hidden="true">${icon(n)}</span></button>
       <button class="nbody" ${n.s ? `data-act="card" data-uid="${esc(n.s.owner)}" data-id="${esc(n.s.id)}"` : `data-act="profile" data-uid="${esc(n.who)}"`}><span><b>${esc(nameOf(n.who))}</b> ${text(n)}</span><span class="t">${ago(n.at)}${n.at > seen ? '<i class="dot" aria-label="New"></i>' : ''}</span></button>
       ${n.s ? `<button class="nthumb" data-act="card" data-uid="${esc(n.s.owner)}" data-id="${esc(n.s.id)}" aria-label="${esc(n.s.name)}"><img src="${esc(thumb(n.s.path))}" alt="" loading="lazy"${fp(n.s)}></button>`
-        : n.kind === 'request' && S.incoming.includes(n.who) ? `<button class="btn dark sm" data-act="accept" data-uid="${esc(n.who)}">Accept</button>` : ''}</div>`).join('')
+        : n.kind === 'request' && S.incoming.includes(n.who) ? `<button class="btn dark sm" data-act="accept" data-uid="${esc(n.who)}">Accept</button>` : ''}</div></div>`; }).join('')
     : `<div class="empty"><div>${doodle('bird', 64)}</div><p>Likes, comments and friend requests show up here.</p></div>`}</main>`;
 }
 function unreadCount() { let n = 0; for (const list of S.msgs.values()) for (const m of list) if (m.recipient === S.uid && !m.read_at) n++; return n; }
@@ -396,7 +412,7 @@ function vFeed() {
       <div class="who">${avatarHtml(profOf(p.owner), 32)}<button data-act="profile" data-uid="${esc(p.owner)}">${esc(nameOf(p.owner))}</button><span class="t">${ago(p.createdAt)}</span></div>
       <button class="frame rar-${esc(p.rarity)}${cardCls(p.owner)}" style="${cardStyle(p.owner)}" data-act="card" data-uid="${esc(p.owner)}" data-id="${esc(p.id)}" aria-label="Open ${esc(p.name)}${p.rarity !== 'common' ? ', ' + RARITY[p.rarity] : ''}">
         <img src="${esc(photo(p.path))}" alt="${esc(p.name)}" loading="lazy"${fp(p)}>
-        <div class="cap"><b>${esc(p.name)} ${rarBadge(p)}</b><span class="capr">${likeIcons(S.likeCounts[p.id] || { likes: p.likes, supers: p.supers }, true)}#${pad(num(p.owner, p.name))}</span></div></button>
+        <div class="cap"><b>${esc(p.name)}${p.nickname ? ` <i class="nick">“${esc(p.nickname)}”</i>` : ''} ${rarBadge(p)}</b><span class="capr">${likeIcons(S.likeCounts[p.id] || { likes: p.likes, supers: p.supers }, true)}#${pad(num(p.owner, p.name))}</span></div></button>
     </article>`).join('') + (all.length > posts.length ? `<button class="btn line wide" data-act="moreFeed" style="margin:4px 0 8px">Show older sightings</button>` : '') : (S.loaded ? `<div class="empty"><div>${doodle('bird', 72)}</div><p>Nothing here yet. Tap the camera to add the first animal you spot.</p><button class="btn brown" data-act="camera">${sv(I.cam, 22, 2)}Add an animal</button></div>` : `<p class="empty"><span class="dots">Loading</span></p>`)}
   </main>`;
 }
@@ -425,6 +441,8 @@ function vCapture() {
       <div class="addrow" style="margin:0"><div class="field"><input id="fix" placeholder="e.g. possum" autocomplete="off" value="${esc(c.fix || '')}"></div>
       <button class="btn dark" data-act="fixGo" ${c.status === 'id' ? 'disabled' : ''}>Look up</button></div>`
       : (c.status === 'done' ? `<button class="btn ghost wide" data-act="fixOpen">Wrong animal? Type it in</button>` : '')}</div>
+    <div style="margin-top:16px"><label class="lab" for="nickCap">Nickname <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">(optional, friends see it)</span></label>
+      <div class="field"><input id="nickCap" placeholder="e.g. Bluey" maxlength="30" value="${esc(c.nick || '')}" autocomplete="off"></div></div>
     <div style="margin-top:16px"><label class="lab" for="where">Where</label>
       <div class="field">${sv(I.pin, 18, 1.8, '#A69F4E')}<input id="where" placeholder="e.g. Burleigh Heads, QLD" value="${esc(c.place || '')}" autocomplete="off"></div>
       <p class="muted locline">${loc ? `On the map at ${esc(loc.lat.toFixed(4))}, ${esc(loc.lng.toFixed(4))} <button data-act="locClear">Remove</button>`
@@ -443,12 +461,12 @@ function vCard(t) {
   const where = s.place || (s.lat != null ? (mine ? 'Unnamed spot' : 'Somewhere nearby') : 'No place added');
   return `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button>
     ${avatarHtml(profOf(t.uid), 34)}<button data-act="profile" data-uid="${esc(t.uid)}" style="font-weight:600">${esc(nameOf(t.uid))}</button><span style="flex:1"></span>
-    ${s.lat != null ? `<button class="ib" data-act="mapAt" data-uid="${esc(t.uid)}" data-id="${esc(s.id)}" aria-label="Show on map">${sv(I.map, 22)}</button>` : ''}</header>
+    ${s.lat != null ? `<button class="ib" data-act="mapAt" data-uid="${esc(t.uid)}" data-id="${esc(s.id)}" aria-label="Show on map">${sv(I.map, 22)}</button>` : ''}${mine ? `<button class="ib" data-act="cardMenu" data-id="${esc(s.id)}" aria-label="More options">${sv(I.more, 22)}</button>` : ''}</header>
   <main class="stack">
     <div class="flipwrap${S.swipeDir ? ' in-' + S.swipeDir : ''}">${S.flipped ? '' : `<button class="ib expand" data-act="viewPhoto" data-src="${esc(photo(s.path))}" aria-label="Open the photo full size">${sv(I.expand, 20, 2, '#F4F0E4')}</button>`}<div class="flip ${S.flipped ? 'on' : ''}">
       <button class="frame tall face rar-${esc(s.rarity)}${cardCls(t.uid)}" style="${cardStyle(t.uid)}" data-act="flip" aria-label="Flip card to see when and where" ${S.flipped ? 'tabindex="-1" aria-hidden="true"' : ''}>
         <img src="${esc(photo(s.path))}" alt="${esc(s.name)}"${fp(s)}>
-        <div style="padding:12px 10px 10px"><span class="kick">#${pad(n)} · ${esc(cat.name)} ${rarBadge(s)}</span><span class="big">${esc(s.name)}</span></div></button>
+        <div style="padding:12px 10px 10px"><span class="kick">#${pad(n)} · ${esc(cat.name)} ${rarBadge(s)}</span><span class="big">${esc(s.name)}</span>${s.nickname ? `<span class="nickbig">“${esc(s.nickname)}”</span>` : ''}</div></button>
       <div class="face backf" style="${cardStyle(t.uid)}" ${S.flipped ? '' : 'aria-hidden="true"'}>
         <button data-act="flip" style="display:flex;flex-direction:column;gap:12px;text-align:left" aria-label="Flip card back to the photo" ${S.flipped ? '' : 'tabindex="-1"'}>
           <span class="kick" style="align-self:center">#${pad(n)} · ${esc(s.name)}</span>
@@ -459,11 +477,8 @@ function vCard(t) {
         <span style="font-size:12px;color:#BDB79F">Tap the top of the card to flip back</span>
       </div></div>${S.reveal === s.id ? `<button class="reveal ${esc(s.rarity)}" data-act="revealGone" aria-label="Close"><span>${s.rarity === 'rare' ? sv(I.star, 46, 2) : sv(I.star, 38, 2)}<b>${RARITY[s.rarity]} card!</b><small>${s.rarity === 'rare' ? 'About 1 in 17 saves' : 'About 1 in 4 saves'}</small></span></button>` : ''}</div>
     ${S.flipped ? '' : `<p class="hint" style="margin:0">Tap the card to flip it${t.list && t.list.length > 1 ? `. Swipe for the next one (${t.list.indexOf(s.id) + 1} of ${t.list.length})` : ''}</p>`}
-    ${s.rarity !== 'common' ? `<p class="rarnote">${rarBadge(s)} ${s.rarity === 'rare' ? 'About 1 in 17 saves turns out rare.' : 'About 1 in 4 saves turns out uncommon.'} It's random every time you save, like opening a pack.</p>` : ''}
     ${likesBox(s, mine)}
     ${commentsBox(s, mine)}
-    ${mine ? `<div class="row2"><button class="btn line" data-act="cat" data-key="${esc(cat.key)}">See in my index</button>
-      <button class="btn ${S.delArm === s.id ? 'brown' : 'line'}" data-act="delete" data-id="${esc(s.id)}" style="${S.delArm === s.id ? '' : 'color:#984631'}">${S.delArm === s.id ? 'Tap to confirm' : 'Delete'}</button></div>` : ''}
   </main>`;
 }
 
@@ -532,9 +547,9 @@ function openFrom(open) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open && S.uid) openFrom(e.data.open); });
 
 // ----- sorting (index and cards) -----
-const SORTS = { number: 'Default order', added: 'Recently added', name: 'Name A to Z', newest: 'Newest photo', oldest: 'Oldest photo', rarity: 'Rarity' };
+const SORTS = { number: 'Card categories', added: 'Recently added', name: 'Name A to Z', newest: 'Newest photo', oldest: 'Oldest photo', rarity: 'Rarity' };
 const RANK = { rare: 2, uncommon: 1, common: 0 };
-function sortKey() { if (!S.sort) { try { S.sort = localStorage.getItem('fm-sort'); } catch {} } if (!SORTS[S.sort]) S.sort = 'number'; return S.sort; }
+function sortKey() { if (!S.sort) { try { S.sort = localStorage.getItem('fm-isort'); } catch {} } if (!SORTS[S.sort]) S.sort = 'number'; return S.sort; }
 // items: { name, num, photos: [sightings] }
 function sortGroups(items) {
   const k = sortKey(), when = s => s.takenAt || s.createdAt;
@@ -558,10 +573,12 @@ function sortCats(cats, ix) {
 const sortChip = () => `<button class="sortchip" data-act="sortOpen" aria-label="Sort by ${esc(SORTS[sortKey()])}">${sv(I.sort, 15, 2)}Sort: ${esc(SORTS[sortKey()])}</button>`;
 
 // ----- cards: one per animal, like a Pokédex -----
-function cardGrid(uid, list) {
+function cardGrid(uid, list, newest) {
   const nums = numbers(list), groups = new Map();
   for (const s of list) { const k = low(s.name); const g = groups.get(k) || []; g.push(s); groups.set(k, g); }
-  const order = sortGroups([...groups.entries()].map(([k, g]) => ({ k, g, name: g[0].name, num: nums.get(k), photos: g }))).map(x => [x.k, x.g]);
+  const items = [...groups.entries()].map(([k, g]) => ({ k, g, name: g[0].name, num: nums.get(k), photos: g }));
+  const added = it => Math.max(...it.photos.map(x => x.createdAt));
+  const order = (newest ? items.sort((a, b) => added(b) - added(a)) : sortGroups(items)).map(x => [x.k, x.g]);
   const rank = RANK;
   return `<div class="cards">${order.map(([k, g]) => {
     g.sort((a, b) => b.createdAt - a.createdAt);
@@ -734,6 +751,20 @@ function friendButton(uid) {
   if (S.outgoing.includes(uid)) return `<span class="muted" style="font-size:13px">Requested</span>`;
   return `<button class="btn dark" data-act="addUid" data-uid="${esc(uid)}" style="min-height:44px">Add</button>`;
 }
+// sections on Me that fold away; remembered on this phone
+const isOpen = k => { try { return localStorage.getItem('fm-open-' + k) !== '0'; } catch { return true; } };
+const foldHead = (k, label) => `<button class="foldh" data-act="fold" data-k="${k}" aria-expanded="${isOpen(k)}"><h2>${label}</h2><span class="chev">${sv(I.back, 16, 2.2)}</span></button>`;
+// friends' cards you've liked, super liked or commented on
+function likedSection() {
+  const mark = new Map();
+  for (const [id, sup] of S.myLikes) mark.set(id, sup ? 'super' : 'like');
+  for (const [id, list] of S.comments) if (list.some(c => c.author === S.uid && !c.reply_to) && !mark.has(id)) mark.set(id, 'comment');
+  const cards = S.all.filter(x => x.owner !== S.uid && mark.has(x.id)).sort((a, b) => b.createdAt - a.createdAt);
+  if (!cards.length) return '';
+  const ic = k => k === 'super' ? sv(I.star, 13, 2) : k === 'like' ? sv(I.heart, 13, 2) : sv(I.msg, 13, 2);
+  return `<div class="sec">${foldHead('liked', "Cards I've liked")}<span class="secr muted" style="font-size:13px">${cards.length}</span></div>
+    ${isOpen('liked') ? `<div class="cards">${cards.map(x => `<button class="${cardCls(x.owner).trim()}" style="${cardStyle(x.owner)}" data-act="card" data-uid="${esc(x.owner)}" data-id="${esc(x.id)}" aria-label="${esc(x.name)} by ${esc(nameOf(x.owner))}"><img src="${esc(thumb(x.path))}" alt="" loading="lazy"${fp(x)}><span class="mk ${mark.get(x.id)}">${ic(mark.get(x.id))}</span><span class="by">${esc(nameOf(x.owner))}</span></button>`).join('')}</div>` : ''}`;
+}
 function vProfile(t) {
   const uid = t.uid, mine = uid === S.uid, p = profOf(uid) || {}, list = listOf(uid);
   const sp = species(list), top = (p.top3 || []).map(id => list.find(s => s.id === id)).filter(Boolean);
@@ -752,16 +783,33 @@ function vProfile(t) {
     <div class="top3">${[0, 1, 2].map(i => { const s = top[i];
       return s ? `<button class="t3${cardCls(uid)}" style="${cardStyle(uid)}" data-act="card" data-uid="${esc(uid)}" data-id="${esc(s.id)}"><img src="${esc(thumb(s.path))}" alt=""${fp(s)}><b>${esc(s.name)}</b></button>`
         : mine ? `<button class="t3 empty" data-act="t3open" aria-label="Pick a favourite"><span class="ph">+</span></button>` : ''; }).join('')}</div>`}
-    <div class="sec"><h2>${mine ? 'My cards' : 'Cards'}</h2><span class="secr">${list.length > 1 ? sortChip() : ''}${pinned ? `<button class="ib" data-act="mapOf" data-uid="${esc(uid)}" aria-label="Map">${sv(I.map, 20)}</button>` : ''}</span></div>
-    ${!S.loaded ? `<p class="empty"><span class="dots">Loading</span></p>` : list.length ? cardGrid(uid, list)
+    <div class="sec">${mine ? foldHead('cards', 'My cards') : '<h2>Cards</h2>'}<span class="secr">${pinned ? `<button class="ib" data-act="mapOf" data-uid="${esc(uid)}" aria-label="Map">${sv(I.map, 20)}</button>` : ''}</span></div>
+    ${mine && !isOpen('cards') ? '' : !S.loaded ? `<p class="empty"><span class="dots">Loading</span></p>` : list.length ? cardGrid(uid, list, true)
       : `<p class="empty">${mine ? 'Your cards show up here once you save an animal.' : 'No cards yet.'}</p>`}
+    ${mine ? likedSection() : ''}
     ${!mine && isFriend(uid) ? `<button class="quietdel" data-act="unfriend" data-uid="${esc(uid)}">${S.delArm === 'f' + uid ? 'Tap again to remove' : 'Remove friend'}</button>` : ''}`}
     <p class="legal"><button data-act="policy" data-uid="${mine ? '' : esc(uid)}">View privacy policy${secretNew ? '<i class="pdot" aria-hidden="true"></i>' : ''}</button></p>
   </main>`;
 }
+const HELP = [
+  ['Adding an animal', 'Tap the camera, take or pick a photo, and Purrdex works out the animal. If it gets it wrong, tap "Wrong animal?" and type it in. Add a nickname if you know its name.'],
+  ['Your cards', 'Each animal gets one card, numbered in the order you found it. Spot the same animal again and it stacks, shown as ×2. Tap a card to flip it for when, where, its origins and a fun fact. Swipe left or right to move to the next card.'],
+  ['Rarity', 'Every save rolls a rarity, like opening a pack. About 1 in 4 cards is Uncommon and about 1 in 17 is Rare. It has nothing to do with how rare the animal is.'],
+  ['Likes and super likes', 'You get 3 likes and 1 super like a day, and they come back at midnight. In the feed, double-tap a friend\'s photo to like it, or hold it for 2 seconds to super like it.'],
+  ['Comments', 'Only you and the card\'s owner see what you write. The owner can reply right on the card.'],
+  ['Nicknames', 'Open one of your cards, tap ⋯ in the top corner, then Add a nickname. Friends see it on the card.'],
+  ['My index', 'Your index shows every animal by category. Pick a sort to see all your cards in that order instead, or Card categories to go back.'],
+  ['Location', 'Your exact spot stays private. Friends see your pins rounded to about 2 km.'],
+  ['Notifications', 'The bell shows likes, comments and friend requests. Swipe one sideways to delete it. To get alerts on your iPhone, add Purrdex to your home screen from Safari, open it from there, then turn on Notifications in Settings.']
+];
+function vHelp() {
+  return `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><h1>How it works</h1></header>
+  <main class="help">${HELP.map(([q, a]) => `<details><summary>${esc(q)}<span class="chev">${sv(I.back, 16, 2.2)}</span></summary><p>${esc(a)}</p></details>`).join('')}</main>`;
+}
 function vSettings() {
   return `<header class="top"><button class="ib" data-act="pop" aria-label="Back">${sv(I.back, 24, 2)}</button><h1>Settings</h1></header>
   <main>
+    <button class="btn line wide" data-act="help" style="margin-top:4px">How Purrdex works</button>
     ${nightRow()}${pushRow()}
     <div class="sec"><h2>Account</h2></div>
     <div class="acct"><span class="muted">Signed in as ${esc(S.email)}</span><button class="btn line wide" data-act="changePass">Change password</button><button class="btn line wide" data-act="signOut">Sign out</button>
@@ -1009,6 +1057,30 @@ function likeNow(id, isSuper) {
   const c = S.likeCounts[id] || { likes: 0, supers: 0 }; S.likeCounts[id] = isSuper ? { ...c, supers: c.supers + 1 } : { ...c, likes: c.likes + 1 };
   if (S.left) S.left = isSuper ? { ...S.left, super: Math.max(0, S.left.super - 1) } : { ...S.left, like: Math.max(0, S.left.like - 1) };
 }
+function superHold(el, id) {
+  holdDone = id; el.classList.remove('holding');
+  if (S.myLikes.has(id)) return toast(S.myLikes.get(id) ? 'You already super liked this' : 'You already liked this. Take it back on the card to super like instead.');
+  if (!S.left || S.left.super <= 0) return toast("You've used today's super like. It's back at midnight.");
+  celebrate(el, 'super'); likeNow(id, true); holdRenders(1000);
+  const cap = el.querySelector('.capr'); if (cap) { const c = S.likeCounts[id]; cap.innerHTML = likeIcons(c, true) + cap.innerHTML.replace(/^[\s\S]*?(#\d+)$/, '$1'); cap.querySelectorAll('.lk').forEach(x => x.classList.add('bump')); }
+  giveLike(id, true, true);
+}
+let shT = null, holdAt = null, holdEl = null, holdDone = null;
+let nSw = null;
+app.addEventListener('touchstart', e => { const w = e.target.closest('.nwrap'); nSw = w && e.touches.length === 1 ? { w, x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+app.addEventListener('touchend', e => {
+  if (!nSw) return; const t = e.changedTouches[0], dx = t.clientX - nSw.x, dy = t.clientY - nSw.y, k = nSw.w.dataset.nk; nSw = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) { S.nOpen = S.nOpen && S.nOpen.k === k ? null : { k, dir: dx > 0 ? 'r' : 'l' }; render(); }
+}, { passive: true });
+app.addEventListener('pointerdown', e => {
+  const f = e.target.closest('.post .frame'); clearTimeout(shT); if (holdEl) holdEl.classList.remove('holding'); holdEl = null;
+  if (!f || f.dataset.uid === S.uid || !isFriend(f.dataset.uid)) return;
+  holdAt = { x: e.clientX, y: e.clientY }; holdEl = f;
+  shT = setTimeout(() => { if (holdEl === f) f.classList.add('holding'); shT = setTimeout(() => superHold(f, f.dataset.id), 1700); }, 300);
+});
+app.addEventListener('pointermove', e => { if (holdAt && holdEl && Math.hypot(e.clientX - holdAt.x, e.clientY - holdAt.y) > 10) { clearTimeout(shT); holdEl.classList.remove('holding'); holdEl = null; } });
+['pointerup', 'pointercancel'].forEach(t => app.addEventListener(t, () => { clearTimeout(shT); if (holdEl) holdEl.classList.remove('holding'); holdEl = null; holdAt = null; }));
+app.addEventListener('contextmenu', e => { if (e.target.closest('.post .frame')) e.preventDefault(); });
 function dblLike(el, id) {
   celebrate(el, 'like');
   if (S.myLikes.has(id)) return;
@@ -1030,19 +1102,26 @@ app.addEventListener('click', e => {
     messages: () => push({ type: 'messages' }),
     notifs: () => { const since = notifSeen(); markNotifsSeen(); push({ type: 'notifs', since }); },
     settings: () => push({ type: 'settings' }),
+    help: () => push({ type: 'help' }),
+    nDel: () => hideNotif(d.k),
     revealGone: () => { S.reveal = null; render(); },
     chat: () => openChat(d.uid),
     react: () => setReaction(d.id, d.e),
     copyMsg: () => copyMsg(d.id),
     changePass: () => { S.auth.err = ''; push({ type: 'password' }); },
     sortOpen: () => { S.sheet = 'sort'; render(); },
-    sortPick: () => { S.sort = d.k; try { localStorage.setItem('fm-sort', d.k); } catch {} S.sheet = null; render(); },
+    sortPick: () => { S.sort = d.k; try { localStorage.setItem('fm-isort', d.k); } catch {} S.sheet = null; render(); },
     stack: () => push({ type: 'stack', uid: d.uid, key: d.key }),
     pushToggle: () => togglePush(),
     like: () => { if (el.disabled) return; celebrate(el, d.super ? 'super' : 'like', true); giveLike(d.id, !!d.super); },
     unlike: () => takeBack(d.id),
     delComment: () => delComment(d.id),
     replyCancel: () => { S.replyTo = null; render(); },
+    cardMenu: () => { S.menuFor = d.id; S.delArm = null; S.sheet = 'cardmenu'; render(); },
+    nickOpen: () => { S.sheet = 'nick'; render(); setTimeout(() => $('#nickIn')?.focus(), 50); },
+    nickSave: () => saveNick(($('#nickIn')?.value || '').trim()),
+    nickClear: () => saveNick(''),
+    fold: () => { try { localStorage.setItem('fm-open-' + d.k, isOpen(d.k) ? '0' : '1'); } catch {} render(); },
     replyComment: () => replyComment(d.id),
     viewPhoto: () => openViewer(d.src, d.fx, d.fy),
     closeViewer: () => closeViewer(),
@@ -1062,6 +1141,7 @@ app.addEventListener('click', e => {
       if (!post) { const box = el.closest('.cards, .grid3, .stackgrid, .top3');
         const list = box ? [...box.querySelectorAll('[data-act=card], [data-act=stack]')].map(b => b.dataset.id).filter(Boolean) : null;
         return push({ type: 'card', uid: d.uid, id: d.id, list: list && list.length > 1 ? [...new Set(list)] : null }); }
+      if (holdDone === d.id) { holdDone = null; return; } // that press was a super like
       if (d.uid === S.uid || !isFriend(d.uid)) return push({ type: 'card', uid: d.uid, id: d.id });
       if (tapAt.id === d.id && Date.now() - tapAt.at < 320) { clearTimeout(tapAt.t); tapAt = { id: '', at: 0 }; return dblLike(el, d.id); }
       clearTimeout(tapAt.t); tapAt = { id: d.id, at: Date.now(), t: setTimeout(() => { tapAt = { id: '', at: 0 }; push({ type: 'card', uid: d.uid, id: d.id }); }, 320) };
@@ -1126,6 +1206,7 @@ app.addEventListener('input', e => {
   if (e.target.id === 'adduser') S.addErr = '';
   if (e.target.id === 'note') queueNote(e.target.dataset.id, e.target.value);
   if (e.target.id === 'msgtext' || e.target.id === 'ctext') growMsg(e.target);
+  if (e.target.id === 'nickCap' && S.cap) S.cap.nick = e.target.value;
   if (e.target.id === 'unameIn') S.avDraft = { ...S.avDraft, username: e.target.value };
   if (e.target.id === 'ctext') { const n = e.target.value.length, el = $('#ccount'); if (el) el.textContent = n > 400 ? `${n}/500` : ''; }
 });
@@ -1366,7 +1447,9 @@ async function saveCap() {
       photo_path: path, place: c.place.slice(0, 80) || null, taken_at: new Date((c.exif && c.exif.taken) || now).toISOString(),
       lat: c.loc ? c.loc.lat : null, lng: c.loc ? c.loc.lng : null };
     if (r.focus_x != null && r.focus_y != null) { row.focus_x = r.focus_x; row.focus_y = r.focus_y; }
+    const nick = (($('#nickCap')?.value ?? c.nick) || '').trim().slice(0, 30); if (nick) row.nickname = nick;
     let { data, error } = await sb.from('sightings').insert(row).select().single();
+    if (error && row.nickname && /nickname|column|schema cache/i.test(error.message || '')) { delete row.nickname; ({ data, error } = await sb.from('sightings').insert(row).select().single()); }
     if (error && row.focus_x != null && /focus_|column|schema cache/i.test(error.message || '')) { // database not updated yet: save without the focus point
       delete row.focus_x; delete row.focus_y; ({ data, error } = await sb.from('sightings').insert(row).select().single());
     }
@@ -1384,6 +1467,12 @@ async function saveCap() {
     toast("That didn't save. Check your connection and try again.");
   }
 }
+async function saveNick(v) {
+  const id = S.menuFor, c = S.all.find(x => x.id === id); if (!c) return;
+  const { error } = await sb.from('sightings').update({ nickname: v.slice(0, 30) || null }).eq('id', id);
+  if (error) { toast(/nickname|column|schema cache/i.test(error.message || '') ? 'Nicknames need the database update (schema.sql).' : "The nickname didn't save. Try again."); return; }
+  c.nickname = v.slice(0, 30); S.sheet = null; document.activeElement?.blur(); render(); toast(v ? 'Nickname saved' : 'Nickname removed');
+}
 async function delSighting(id) {
   if (S.delArm !== id) { S.delArm = id; render(); setTimeout(() => { if (S.delArm === id) { S.delArm = null; render(); } }, 4000); return; }
   const s = S.all.find(x => x.id === id); if (!s) return;
@@ -1392,7 +1481,7 @@ async function delSighting(id) {
   sb.storage.from('photos').remove([s.path, thumbOf(s.path)].filter(Boolean));
   S.all = S.all.filter(x => x.id !== id);
   if (S.profile && (S.profile.top3 || []).includes(id)) saveProfile({ top3: S.profile.top3.filter(x => x !== id) }).catch(() => {});
-  S.delArm = null; pop(); toast('Deleted ' + s.name);
+  S.delArm = null; S.sheet = null; pop(); toast('Deleted ' + s.name);
 }
 
 // ---------- profile ----------

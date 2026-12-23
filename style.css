@@ -494,3 +494,41 @@ html.night .reveal>span{color:#2E2E1E}
 .flipwrap{touch-action:pan-y}
 .tile .sq .xn{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:800;background:var(--moss);color:var(--paper);border-radius:9px;padding:1px 6px}
 .crow.rep{padding-left:18px}
+
+/* Me: fold sections, cards you've liked */
+.foldh{display:flex;align-items:center;gap:8px;padding:0}
+.foldh h2{margin:0}
+.foldh .chev{display:inline-flex;transform:rotate(-90deg);transition:transform .2s;color:var(--muted)}
+.foldh[aria-expanded=false] .chev{transform:rotate(180deg)}
+.cards .mk{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(244,240,228,.92)}
+.cards .mk.like svg{fill:#E8604A;stroke:#E8604A}
+.cards .mk.super svg{fill:#E9C64C;stroke:#B8962A}
+.cards .mk.comment{color:#44442A}
+.cards .by{position:absolute;left:6px;bottom:6px;right:6px;font-size:10px;font-weight:700;background:rgba(244,240,228,.92);color:#2E2E1E;border-radius:8px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* hold to super like */
+.post .frame.holding::after{content:'';position:absolute;left:50%;top:42%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:4px solid rgba(233,198,76,.95);box-shadow:0 0 0 3px rgba(0,0,0,.12);animation:holdring 1.7s linear forwards;pointer-events:none}
+@keyframes holdring{from{transform:scale(1.6);opacity:.2}to{transform:scale(.6);opacity:1}}
+/* nicknames */
+.frame .cap .nick{font-style:normal;text-transform:none;font-weight:600;letter-spacing:0;color:var(--ccsub,#D9D3BE)}
+.nickbig{display:block;font-size:15px;font-weight:600;color:var(--ccsub,#D9D3BE);margin-top:2px}
+/* card ⋯ menu */
+.sheet.menu{gap:6px}
+.mrow{display:flex;align-items:center;gap:14px;padding:14px 8px;font-size:16px;font-weight:600;border-radius:14px;text-align:left}
+.mrow:active{background:var(--soft)}
+.mrow.danger{color:var(--red)}
+/* How it works */
+.help details{border-bottom:1.5px solid var(--line);padding:4px 0}
+.help summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 4px;font-weight:700;cursor:pointer}
+.help summary::-webkit-details-marker{display:none}
+.help summary .chev{display:inline-flex;transform:rotate(-90deg);transition:transform .2s;color:var(--muted)}
+.help details[open] summary .chev{transform:rotate(90deg)}
+.help p{margin:0 4px 14px;line-height:1.55;color:var(--ink,inherit)}
+/* swipe a notification to delete */
+.nwrap{position:relative;overflow:hidden;border-radius:12px}
+.nwrap .nrow{position:relative;background:var(--bg);transition:transform .2s}
+.nwrap .nrow.new{background:var(--soft)}
+.nwrap .ndel{position:absolute;top:0;bottom:0;width:72px;display:flex;align-items:center;justify-content:center;background:var(--red);color:#fff;visibility:hidden}
+.nwrap.open-r .ndel{left:0;visibility:visible}
+.nwrap.open-l .ndel{right:0;visibility:visible}
+.nwrap.open-r .nrow{transform:translateX(72px)}
+.nwrap.open-l .nrow{transform:translateX(-72px)}
